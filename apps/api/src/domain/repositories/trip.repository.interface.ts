@@ -1,0 +1,30 @@
+import { TripEntity } from '../entities/trip.entity';
+
+export const TRIP_REPOSITORY = 'TRIP_REPOSITORY';
+
+export interface ICreateTripData {
+  title: string;
+  description?: string;
+  userId: string;
+  startDate: Date;
+  endDate: Date;
+  budget?: number;
+}
+
+export interface IUpdateTripData {
+  title?: string;
+  description?: string;
+  startDate?: Date;
+  endDate?: Date;
+  budget?: number;
+  status?: string;
+}
+
+export interface ITripRepository {
+  create(data: ICreateTripData): Promise<TripEntity>;
+  findAllByUser(userId: string): Promise<TripEntity[]>;
+  findById(id: string): Promise<TripEntity | null>;
+  update(id: string, data: IUpdateTripData): Promise<TripEntity>;
+  delete(id: string): Promise<void>;
+  saveItineraries(tripId: string, itineraries: any[]): Promise<TripEntity>;
+}

@@ -1,0 +1,118 @@
+package db
+
+import (
+	"context"
+	"log"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type DB struct {
+	Pool *pgxpool.Pool
+}
+
+func Connect(databaseURL string) (*DB, error) {
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(context.Background()); err != nil {
+		return nil, err
+	}
+	log.Println("[db] Connected to PostgreSQL")
+	return &DB{Pool: pool}, nil
+}
+
+func (d *DB) Close() {
+	d.Pool.Close()
+}
+
+type Destination struct {
+	ID          string
+	Name        string
+	Slug        string
+	Description string
+	Province    string
+	Region      string
+	Tags        []string
+}
+
+type Place struct {
+	ID            string
+	Name          string
+	Description   string
+	Type          string
+	Address       string
+	Lat           float64
+	Lng           float64
+	Rating        float64
+	DestinationID string
+}
+
+func (d *DB) GetDestinationsWithoutEmbeddings(ctx context.Context) ([]Destination, error) {
+	rows, err := d.Pool.Query(ctx, `
+		SELECT id, name, slug, description, province, region, tags
+		FROM "Destination"
+		WHERE embedding IS NULL
+		LIMIT 50
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var destinations []Destination
+	for rows.Next() {
+		var dest Destination
+		if err := rows.Scan(&dest.ID, &dest.Name, &dest.Slug, &dest.Description, &dest.Province, &dest.Region, &dest.Tags); err != nil {
+			continue
+		}
+		destinations = append(destinations, dest)
+	}
+	return destinations, nil
+}
+
+func (d *DB) GetPlacesWithoutEmbeddings(ctx context.Context) ([]Place, error) {
+	rows, err := d.Pool.Query(ctx, `
+		SELECT id, name, description, type, address, lat, lng, rating, "destinationId"
+		FROM "Place"
+		WHERE embedding IS NULL
+		LIMIT 100
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var places []Place
+	for rows.Next() {
+		var p Place
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.Type, &p.Address, &p.Lat, &p.Lng, &p.Rating, &p.DestinationID); err != nil {
+			continue
+		}
+		places = append(places, p)
+	}
+	return places, nil
+}
+
+func (d *DB) UpsertPlace(ctx context.Context, p Place) error {
+	_, err := d.Pool.Exec(ctx, `
+		INSERT INTO "Place" (id, name, description, type, address, lat, lng, rating, "destinationId", "createdAt", "updatedAt")
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		ON CONFLICT (id) DO UPDATE SET
+			name = EXCLUDED.name,
+			description = EXCLUDED.description,
+			rating = EXCLUDED.rating,
+			"updatedAt" = NOW()
+	`, p.ID, p.Name, p.Description, p.Type, p.Address, p.Lat, p.Lng, p.Rating, p.DestinationID)
+	return err
+}
+
+func (d *DB) UpdateDestinationRating(ctx context.Context, destID string, rating float64, reviewCount int) error {
+	_, err := d.Pool.Exec(ctx, `
+		UPDATE "Destination"
+		SET rating = $1, "reviewCount" = $2, "updatedAt" = NOW()
+		WHERE id = $3
+	`, rating, reviewCount, destID)
+	return err
+}

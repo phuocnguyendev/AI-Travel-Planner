@@ -1,0 +1,192 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { MulterModule } from '@nestjs/platform-express';
+import { APP_GUARD } from '@nestjs/core';
+
+// Infrastructure — Database
+import { PrismaService } from './infrastructure/database/prisma.service';
+import { UserPrismaRepository } from './infrastructure/database/repositories/user.prisma-repository';
+import { TripPrismaRepository } from './infrastructure/database/repositories/trip.prisma-repository';
+import { DevicePrismaRepository } from './infrastructure/database/repositories/device.prisma-repository';
+import { NotificationPrismaRepository } from './infrastructure/database/repositories/notification.prisma-repository';
+import { DestinationPrismaRepository } from './infrastructure/database/repositories/destination.prisma-repository';
+
+// Infrastructure — External
+import { FcmService } from './infrastructure/external/push/fcm.service';
+import { GeminiService } from './infrastructure/external/gemini/gemini.service';
+import { LocalUploadService } from './infrastructure/external/upload/local-upload.service';
+
+// Infrastructure — Auth
+import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
+import { JwtRefreshStrategy } from './infrastructure/auth/jwt-refresh.strategy';
+
+// Domain tokens
+import { USER_REPOSITORY } from './domain/repositories/user.repository.interface';
+import { TRIP_REPOSITORY } from './domain/repositories/trip.repository.interface';
+import { DEVICE_REPOSITORY } from './domain/repositories/device.repository.interface';
+import { NOTIFICATION_REPOSITORY } from './domain/repositories/notification.repository.interface';
+import { DESTINATION_REPOSITORY } from './domain/repositories/destination.repository.interface';
+import { PUSH_SERVICE } from './application/use-cases/notifications/send-notification.use-case';
+
+// Use Cases — Auth
+import { RegisterUseCase } from './application/use-cases/auth/register.use-case';
+import { LoginUseCase } from './application/use-cases/auth/login.use-case';
+import { LogoutUseCase } from './application/use-cases/auth/logout.use-case';
+import { RefreshTokenUseCase } from './application/use-cases/auth/refresh-token.use-case';
+
+// Use Cases — Users
+import { GetUserProfileUseCase } from './application/use-cases/users/get-user-profile.use-case';
+import { UpdateUserProfileUseCase } from './application/use-cases/users/update-user-profile.use-case';
+import { GetUserTripsUseCase } from './application/use-cases/users/get-user-trips.use-case';
+
+// Use Cases — Trips
+import { CreateTripUseCase } from './application/use-cases/trips/create-trip.use-case';
+import { GetTripsUseCase } from './application/use-cases/trips/get-trips.use-case';
+import { GetTripUseCase } from './application/use-cases/trips/get-trip.use-case';
+import { UpdateTripUseCase } from './application/use-cases/trips/update-trip.use-case';
+import { DeleteTripUseCase } from './application/use-cases/trips/delete-trip.use-case';
+
+// Use Cases — Destinations
+import { GetDestinationsUseCase } from './application/use-cases/destinations/get-destinations.use-case';
+import { GetDestinationUseCase } from './application/use-cases/destinations/get-destination.use-case';
+import { GetDestinationPlacesUseCase } from './application/use-cases/destinations/get-destination-places.use-case';
+
+// Use Cases — AI
+import { GenerateItineraryUseCase } from './application/use-cases/ai/generate-itinerary.use-case';
+import { ChatUseCase } from './application/use-cases/ai/chat.use-case';
+
+// Use Cases — Recommendations
+import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
+import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
+import { GetPersonalizedUseCase } from './application/use-cases/recommendations/get-personalized.use-case';
+import { SuggestTripUseCase } from './application/use-cases/recommendations/suggest-trip.use-case';
+import { GetSimilarUseCase } from './application/use-cases/recommendations/get-similar.use-case';
+import { SearchPlacesUseCase } from './application/use-cases/recommendations/search-places.use-case';
+
+// Use Cases — Devices
+import { RegisterDeviceUseCase } from './application/use-cases/devices/register-device.use-case';
+import { UnregisterDeviceUseCase } from './application/use-cases/devices/unregister-device.use-case';
+import { GetDevicesUseCase } from './application/use-cases/devices/get-devices.use-case';
+
+// Use Cases — Notifications
+import { SendNotificationUseCase } from './application/use-cases/notifications/send-notification.use-case';
+import { GetNotificationsUseCase } from './application/use-cases/notifications/get-notifications.use-case';
+import { MarkAsReadUseCase } from './application/use-cases/notifications/mark-as-read.use-case';
+import { MarkAllAsReadUseCase } from './application/use-cases/notifications/mark-all-as-read.use-case';
+import { GetUnreadCountUseCase } from './application/use-cases/notifications/get-unread-count.use-case';
+
+// Presentation — Controllers
+import { AuthController } from './presentation/controllers/auth.controller';
+import { UsersController } from './presentation/controllers/users.controller';
+import { DestinationsController } from './presentation/controllers/destinations.controller';
+import { TripsController } from './presentation/controllers/trips.controller';
+import { AiController } from './presentation/controllers/ai.controller';
+import { RecommendationsController } from './presentation/controllers/recommendations.controller';
+import { DevicesController } from './presentation/controllers/devices.controller';
+import { NotificationsController } from './presentation/controllers/notifications.controller';
+import { UploadController } from './presentation/controllers/upload.controller';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([
+      { name: 'short', ttl: 1000, limit: 10 },
+      { name: 'long', ttl: 60000, limit: 200 },
+    ]),
+    PassportModule,
+    JwtModule.register({}),
+    MulterModule.register({ dest: './uploads' }),
+  ],
+  controllers: [
+    AuthController,
+    UsersController,
+    DestinationsController,
+    TripsController,
+    AiController,
+    RecommendationsController,
+    DevicesController,
+    NotificationsController,
+    UploadController,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+
+    // Infrastructure — Database
+    PrismaService,
+
+    // Repository bindings (interface token → implementation)
+    { provide: USER_REPOSITORY, useClass: UserPrismaRepository },
+    { provide: TRIP_REPOSITORY, useClass: TripPrismaRepository },
+    { provide: DEVICE_REPOSITORY, useClass: DevicePrismaRepository },
+    { provide: NOTIFICATION_REPOSITORY, useClass: NotificationPrismaRepository },
+    { provide: DESTINATION_REPOSITORY, useClass: DestinationPrismaRepository },
+    { provide: PUSH_SERVICE, useClass: FcmService },
+
+    // Concrete repository classes (needed when injected directly alongside interface token)
+    UserPrismaRepository,
+    TripPrismaRepository,
+    DevicePrismaRepository,
+    NotificationPrismaRepository,
+    DestinationPrismaRepository,
+
+    // Infrastructure — External services
+    FcmService,
+    GeminiService,
+    LocalUploadService,
+
+    // Infrastructure — Auth strategies
+    JwtStrategy,
+    JwtRefreshStrategy,
+
+    // Use Cases — Auth
+    RegisterUseCase,
+    LoginUseCase,
+    LogoutUseCase,
+    RefreshTokenUseCase,
+
+    // Use Cases — Users
+    GetUserProfileUseCase,
+    UpdateUserProfileUseCase,
+    GetUserTripsUseCase,
+
+    // Use Cases — Trips
+    CreateTripUseCase,
+    GetTripsUseCase,
+    GetTripUseCase,
+    UpdateTripUseCase,
+    DeleteTripUseCase,
+
+    // Use Cases — Destinations
+    GetDestinationsUseCase,
+    GetDestinationUseCase,
+    GetDestinationPlacesUseCase,
+
+    // Use Cases — AI
+    GenerateItineraryUseCase,
+    ChatUseCase,
+
+    // Use Cases — Recommendations
+    SemanticSearchUseCase,
+    GetTrendingUseCase,
+    GetPersonalizedUseCase,
+    SuggestTripUseCase,
+    GetSimilarUseCase,
+    SearchPlacesUseCase,
+
+    // Use Cases — Devices
+    RegisterDeviceUseCase,
+    UnregisterDeviceUseCase,
+    GetDevicesUseCase,
+
+    // Use Cases — Notifications
+    SendNotificationUseCase,
+    GetNotificationsUseCase,
+    MarkAsReadUseCase,
+    MarkAllAsReadUseCase,
+    GetUnreadCountUseCase,
+  ],
+})
+export class AppModule {}

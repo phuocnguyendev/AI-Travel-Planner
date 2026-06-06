@@ -1,0 +1,14 @@
+{
+  "name": "ai-travel-planner",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "dev:web": "yarn workspace web dev",
+    "dev:api": "yarn workspace api start:dev",
+    "dev": "concurrently \"yarn dev:web\" \"yarn dev:api\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

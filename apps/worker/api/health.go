@@ -1,0 +1,80 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+)
+
+type HealthResponse struct {
+	Status    string            `json:"status"`
+	Timestamp string            `json:"timestamp"`
+	Services  map[string]string `json:"services"`
+}
+
+type Server struct {
+	port   string
+	checks map[string]func() error
+}
+
+func NewServer(port string) *Server {
+	return &Server{
+		port:   port,
+		checks: make(map[string]func() error),
+	}
+}
+
+func (s *Server) AddCheck(name string, check func() error) {
+	s.checks[name] = check
+}
+
+func (s *Server) Start() {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		services := make(map[string]string)
+		allOk := true
+
+		for name, check := range s.checks {
+			if err := check(); err != nil {
+				services[name] = fmt.Sprintf("unhealthy: %v", err)
+				allOk = false
+			} else {
+				services[name] = "healthy"
+			}
+		}
+
+		status := "ok"
+		if !allOk {
+			status = "degraded"
+		}
+
+		resp := HealthResponse{
+			Status:    status,
+			Timestamp: time.Now().Format(time.RFC3339),
+			Services:  services,
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if !allOk {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		json.NewEncoder(w).Encode(resp)
+	})
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{
+			"service": "ai-travel-planner-worker",
+			"version": "1.0.0",
+		})
+	})
+
+	addr := ":" + s.port
+	log.Printf("[api] Health server listening on %s", addr)
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		log.Fatalf("[api] Server error: %v", err)
+	}
+}

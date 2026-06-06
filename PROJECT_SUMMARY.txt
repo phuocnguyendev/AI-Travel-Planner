@@ -1,0 +1,262 @@
+================================================================
+       AI TRAVEL PLANNER VIETNAM — PROJECT SUMMARY
+================================================================
+Ngày tạo: 06/06/2026
+Thư mục:  C:\Users\phuocnh\Desktop\AI Travel Planner\
+
+================================================================
+TECH STACK
+================================================================
+Frontend  : Next.js 15, TypeScript, Tailwind CSS, Shadcn UI
+            React Query (TanStack v5), Zustand, Leaflet (map)
+Backend   : NestJS, TypeScript, Prisma ORM
+Database  : PostgreSQL + pgvector (semantic search)
+Cache     : Redis (queue)
+Worker    : Go (cron jobs, crawling, embeddings)
+AI        : Google Gemini 1.5 Flash — lịch trình + gợi ý
+            Google text-embedding-004 — embeddings (768 dim)
+
+================================================================
+CẤU TRÚC DỰ ÁN
+================================================================
+ai-travel-planner/
+├── apps/
+│   ├── web/          Next.js 15 frontend
+│   ├── api/          NestJS backend
+│   └── worker/       Go service
+├── docker-compose.yml
+├── package.json      yarn workspace root
+└── README.md
+
+================================================================
+PHASE 1 — Auth + User + Destination
+================================================================
+Mô tả: Nền tảng xác thực và quản lý điểm đến
+
+Backend API:
+  POST   /api/v1/auth/register     Đăng ký tài khoản
+  POST   /api/v1/auth/login        Đăng nhập
+  POST   /api/v1/auth/logout       Đăng xuất
+  POST   /api/v1/auth/refresh      Refresh access token
+  GET    /api/v1/auth/me           Thông tin user hiện tại
+  GET    /api/v1/users/me          Profile
+  PATCH  /api/v1/users/me          Cập nhật profile
+  GET    /api/v1/users/me/trips    Danh sách chuyến đi
+  GET    /api/v1/destinations      Danh sách điểm đến (filter, search, page)
+  GET    /api/v1/destinations/:slug Chi tiết điểm đến
+  POST   /api/v1/destinations      Tạo điểm đến (admin)
+  GET    /api/v1/destinations/seed Seed 8 điểm đến Việt Nam
+
+Database models:
+  User          — id, email, password, name, avatar, refreshToken
+  Destination   — id, name, slug, description, province, region,
+                  imageUrl, rating, reviewCount, tags, embedding(vector)
+  Place         — id, name, type, address, lat, lng, rating,
+                  priceRange, destinationId, embedding(vector)
+  Trip          — id, title, userId, startDate, endDate, budget, status
+  Itinerary     — id, tripId, day, date, items(JSON), aiGenerated
+
+Seed data (8 điểm đến):
+  Đà Lạt, Hà Giang, Đà Nẵng, Phú Quốc,
+  Hội An, Sa Pa, Nha Trang, Hạ Long
+
+Frontend pages:
+  /                   Trang chủ
+  /destinations       Danh sách điểm đến
+  /auth/login         Đăng nhập
+  /auth/register      Đăng ký
+
+================================================================
+PHASE 2 — Trip Planner + AI Planner
+================================================================
+Mô tả: Tạo và quản lý chuyến đi, tích hợp Claude AI
+
+Backend API:
+  POST   /api/v1/trips             Tạo chuyến đi
+  GET    /api/v1/trips             Danh sách chuyến đi của user
+  GET    /api/v1/trips/:id         Chi tiết + itinerary
+  PATCH  /api/v1/trips/:id         Cập nhật
+  DELETE /api/v1/trips/:id         Xóa
+  POST   /api/v1/trips/:id/itinerary  Lưu lịch trình thủ công
+  POST   /api/v1/ai/generate-itinerary  Claude tạo lịch trình
+  POST   /api/v1/ai/chat           Chat với AI về du lịch
+
+AI Planner (Google Gemini 1.5 Flash):
+  - Nhận: điểm đến, ngày đi, ngân sách, sở thích, phong cách,
+          số người, yêu cầu đặc biệt
+  - Trả về: lịch trình JSON chi tiết mỗi ngày (5-8 hoạt động)
+            gồm: tên, mô tả, địa chỉ, chi phí ước tính, tips
+  - Tự động lưu vào DB nếu có tripId
+
+Frontend pages:
+  /trips              Danh sách chuyến đi
+  /trips/new          Tạo chuyến đi mới
+  /trips/:id          Chi tiết chuyến đi
+  /trips/:id/plan     AI Planner (tuỳ chỉnh → generate)
+
+================================================================
+PHASE 3 — Map + Timeline
+================================================================
+Mô tả: Bản đồ tương tác và timeline lịch trình
+
+Map (Leaflet + OpenStreetMap, không cần API key):
+  - Đánh dấu số thứ tự cho mỗi hoạt động
+  - Màu theo loại (attraction, hotel, restaurant...)
+  - Polyline nối các điểm theo thứ tự
+  - Auto fit bounds
+
+Timeline:
+  - Sidebar chọn ngày với date/weekday
+  - Timeline dọc với icon theo loại hoạt động
+  - Hiển thị: giờ, tên, mô tả, địa chỉ, chi phí, tips
+  - Tổng chi phí ngày
+
+Trip detail page:
+  - Toggle 3 chế độ: Timeline | Cả hai | Bản đồ
+  - Full-screen layout
+
+Backend bổ sung:
+  GET /api/v1/destinations/places/seed   Seed 12 địa điểm với GPS
+  GET /api/v1/destinations/:slug/places  Lấy địa điểm theo điểm đến
+
+Frontend pages:
+  /destinations/:slug  Chi tiết điểm đến (map + places list)
+
+================================================================
+PHASE 4 — Go Worker + Queue
+================================================================
+Mô tả: Background jobs, crawling dữ liệu, tạo embeddings
+
+Cấu trúc Go:
+  config/       Load env vars
+  db/           pgxpool, queries cho embedding
+  queue/
+    publisher   RPush vào Redis
+    consumer    BLPop, handler registry
+  crawler/      Crawl địa điểm theo slug
+  embeddings/   Google text-embedding-004 API + mock fallback (768-dim)
+  jobs/         Wiring tất cả lại
+  api/          Health HTTP server
+
+Cron Schedule:
+  0 0 0 * * *     DailyCrawl   — Enqueue crawl tất cả destinations
+  0 0 */6 * * *   EmbeddingJob — Generate embeddings cho items mới
+  0 * * * * *     Health log   — Log worker alive
+
+Queue Messages:
+  crawl_destination  → crawler xử lý, upsert places vào DB
+  generate_embedding → embedder xử lý, lưu pgvector
+
+Health API:
+  GET http://localhost:3002/health   Status DB + Redis
+  GET http://localhost:3002/         Version info
+
+Crawl data (simulated, thay bằng API thật sau):
+  Đà Lạt: 5 địa điểm
+  Hội An:  4 địa điểm
+  Đà Nẵng: 4 địa điểm
+  Phú Quốc: 4 địa điểm
+
+================================================================
+PHASE 5 — Recommendation Engine
+================================================================
+Mô tả: Semantic search với pgvector, gợi ý cá nhân hóa
+
+Backend API:
+  GET  /api/v1/recommendations/trending        Top destinations
+  GET  /api/v1/recommendations/search?query=   Semantic search
+  GET  /api/v1/recommendations/similar?destinationId=  Tương tự
+  GET  /api/v1/recommendations/places?query=   Tìm địa điểm
+  GET  /api/v1/recommendations/personalized    Gợi ý theo user
+  POST /api/v1/recommendations/suggest         AI gợi ý chuyến đi
+
+Cách hoạt động semantic search:
+  1. Query text → Google text-embedding-004 → embedding vector (768 dim)
+  2. pgvector cosine similarity với Destination.embedding
+  3. Trả về kết quả sắp xếp theo độ tương đồng
+  4. Fallback: text search nếu không có embedding API
+
+Personalized:
+  - Lấy 5 trips gần nhất của user
+  - Build query từ title + description các trips
+  - Semantic search để tìm điểm đến phù hợp
+  - Nếu chưa có trips (cold start) → trả về trending
+
+Trip Suggest (AI):
+  1. Semantic search tìm 5 destinations phù hợp
+  2. Gemini nhận destinations + prompt → gợi ý 3 chuyến đi
+  3. Mỗi gợi ý: title, destination, days, reason, highlights, budget
+
+Frontend pages:
+  /                   Home với AI search bar + TripSuggest widget
+  /recommendations    Kết quả gợi ý AI
+  /destinations/:slug Thêm "Điểm đến tương tự" (pgvector)
+
+================================================================
+HƯỚNG DẪN CHẠY DỰ ÁN
+================================================================
+
+1. YÊU CẦU
+   Node.js 20+, yarn, Go 1.21+, Docker
+
+2. KHỞI ĐỘNG DATABASE
+   docker-compose up -d postgres redis
+
+3. SETUP API
+   cd apps/api
+   cp .env.example .env
+   (Điền GOOGLE_API_KEY vào .env)
+   yarn install
+   yarn prisma migrate dev --name init
+   yarn start:dev
+
+4. SEED DỮ LIỆU
+   curl http://localhost:3001/api/v1/destinations/seed
+   curl http://localhost:3001/api/v1/destinations/places/seed
+
+5. KHỞI ĐỘNG FRONTEND
+   cd apps/web
+   yarn install
+   yarn dev
+   → http://localhost:3000
+
+6. KHỞI ĐỘNG GO WORKER
+   cd apps/worker
+   cp .env.example .env
+   go mod tidy
+   go run .
+   → Health: http://localhost:3002/health
+
+================================================================
+BIẾN MÔI TRƯỜNG QUAN TRỌNG
+================================================================
+apps/api/.env:
+  DATABASE_URL=postgresql://postgres:postgres@localhost:5432/travel_planner
+  JWT_ACCESS_SECRET=<random-secret>
+  JWT_REFRESH_SECRET=<random-secret>
+  GOOGLE_API_KEY=your-google-gemini-api-key
+  FRONTEND_URL=http://localhost:3000
+  PORT=3001
+
+apps/web/.env.local:
+  NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+
+apps/worker/.env:
+  DATABASE_URL=postgresql://postgres:postgres@localhost:5432/travel_planner
+  REDIS_URL=redis://localhost:6379
+  GOOGLE_API_KEY=your-google-gemini-api-key
+  WORKER_PORT=3002
+
+================================================================
+TỔNG KẾT
+================================================================
+Tổng số files:  ~106 files
+Phases hoàn thành: 5/5
+
+  Phase 1 ✅  Auth + User + Destination
+  Phase 2 ✅  Trip Planner + AI Planner (Claude)
+  Phase 3 ✅  Map (Leaflet) + Timeline
+  Phase 4 ✅  Go Worker + Redis Queue + Crawling + Embeddings
+  Phase 5 ✅  Recommendation Engine + Semantic Search (pgvector)
+
+================================================================

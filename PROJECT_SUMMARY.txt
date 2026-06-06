@@ -1,7 +1,7 @@
 ================================================================
        AI TRAVEL PLANNER VIETNAM — PROJECT SUMMARY
 ================================================================
-Ngày tạo: 06/06/2026
+Ngày cập nhật: 06/06/2026
 Thư mục:  C:\Users\phuocnh\Desktop\AI Travel Planner\
 
 ================================================================
@@ -9,12 +9,14 @@ TECH STACK
 ================================================================
 Frontend  : Next.js 15, TypeScript, Tailwind CSS, Shadcn UI
             React Query (TanStack v5), Zustand, Leaflet (map)
-Backend   : NestJS, TypeScript, Prisma ORM
+            React Hook Form + Yup (form validation)
+Backend   : NestJS, TypeScript, Prisma ORM — Clean Architecture
 Database  : PostgreSQL + pgvector (semantic search)
 Cache     : Redis (queue)
 Worker    : Go (cron jobs, crawling, embeddings)
 AI        : Google Gemini 1.5 Flash — lịch trình + gợi ý
             Google text-embedding-004 — embeddings (768 dim)
+Mobile    : React Native / Swift — hỗ trợ qua BE (FCM, APNs)
 
 ================================================================
 CẤU TRÚC DỰ ÁN
@@ -22,175 +24,366 @@ CẤU TRÚC DỰ ÁN
 ai-travel-planner/
 ├── apps/
 │   ├── web/          Next.js 15 frontend
-│   ├── api/          NestJS backend
+│   ├── api/          NestJS backend (Clean Architecture)
 │   └── worker/       Go service
 ├── docker-compose.yml
 ├── package.json      yarn workspace root
-└── README.md
+├── .gitignore
+└── PROJECT_SUMMARY.txt
 
 ================================================================
-PHASE 1 — Auth + User + Destination
+BACKEND — CLEAN ARCHITECTURE
 ================================================================
-Mô tả: Nền tảng xác thực và quản lý điểm đến
+apps/api/src/
+├── domain/                         Enterprise business rules
+│   ├── entities/                   Pure TS classes (no Prisma)
+│   │   ├── user.entity.ts
+│   │   ├── trip.entity.ts
+│   │   ├── destination.entity.ts
+│   │   ├── place.entity.ts
+│   │   ├── itinerary.entity.ts
+│   │   ├── device.entity.ts
+│   │   └── notification.entity.ts
+│   └── repositories/               Repository interfaces + tokens
+│       ├── user.repository.interface.ts       USER_REPOSITORY
+│       ├── trip.repository.interface.ts       TRIP_REPOSITORY
+│       ├── destination.repository.interface.ts DESTINATION_REPOSITORY
+│       ├── device.repository.interface.ts     DEVICE_REPOSITORY
+│       └── notification.repository.interface.ts NOTIFICATION_REPOSITORY
+│
+├── application/                    Use Cases (business logic)
+│   └── use-cases/
+│       ├── auth/
+│       │   ├── register.use-case.ts
+│       │   ├── login.use-case.ts
+│       │   ├── logout.use-case.ts
+│       │   └── refresh-token.use-case.ts
+│       ├── users/
+│       │   ├── get-user-profile.use-case.ts
+│       │   ├── update-user-profile.use-case.ts
+│       │   └── get-user-trips.use-case.ts
+│       ├── trips/
+│       │   ├── create-trip.use-case.ts
+│       │   ├── get-trips.use-case.ts
+│       │   ├── get-trip.use-case.ts
+│       │   ├── update-trip.use-case.ts
+│       │   └── delete-trip.use-case.ts
+│       ├── destinations/
+│       │   ├── get-destinations.use-case.ts
+│       │   ├── get-destination.use-case.ts
+│       │   └── get-destination-places.use-case.ts
+│       ├── ai/
+│       │   ├── generate-itinerary.use-case.ts
+│       │   └── chat.use-case.ts
+│       ├── recommendations/
+│       │   ├── semantic-search.use-case.ts
+│       │   ├── get-trending.use-case.ts
+│       │   ├── get-personalized.use-case.ts
+│       │   ├── suggest-trip.use-case.ts
+│       │   ├── get-similar.use-case.ts
+│       │   └── search-places.use-case.ts
+│       ├── devices/
+│       │   ├── register-device.use-case.ts
+│       │   ├── unregister-device.use-case.ts
+│       │   └── get-devices.use-case.ts
+│       └── notifications/
+│           ├── send-notification.use-case.ts   (PUSH_SERVICE token)
+│           ├── get-notifications.use-case.ts
+│           ├── mark-as-read.use-case.ts
+│           ├── mark-all-as-read.use-case.ts
+│           └── get-unread-count.use-case.ts
+│
+├── infrastructure/                 Frameworks & drivers
+│   ├── database/
+│   │   ├── prisma.service.ts
+│   │   ├── prisma.module.ts
+│   │   └── repositories/           Prisma implementations
+│   │       ├── user.prisma-repository.ts
+│   │       ├── trip.prisma-repository.ts
+│   │       ├── destination.prisma-repository.ts  (+ seed methods)
+│   │       ├── device.prisma-repository.ts
+│   │       └── notification.prisma-repository.ts
+│   ├── external/
+│   │   ├── gemini/
+│   │   │   └── gemini.service.ts   generateItinerary, chat,
+│   │   │                           getEmbedding, suggestTrips
+│   │   ├── push/
+│   │   │   └── fcm.service.ts      FCM push via raw HTTPS
+│   │   └── upload/
+│   │       └── local-upload.service.ts  uploadAvatar, uploadTripImage
+│   └── auth/
+│       ├── jwt.strategy.ts
+│       └── jwt-refresh.strategy.ts
+│
+└── presentation/                   HTTP layer
+    ├── controllers/
+    │   ├── auth.controller.ts
+    │   ├── users.controller.ts
+    │   ├── destinations.controller.ts
+    │   ├── trips.controller.ts
+    │   ├── ai.controller.ts
+    │   ├── recommendations.controller.ts
+    │   ├── devices.controller.ts
+    │   ├── notifications.controller.ts
+    │   └── upload.controller.ts
+    ├── dto/
+    │   ├── auth/          register.dto.ts, login.dto.ts
+    │   ├── trips/         create-trip.dto.ts, update-trip.dto.ts
+    │   ├── ai/            generate-itinerary.dto.ts
+    │   ├── devices/       register-device.dto.ts
+    │   └── recommendations/ search.dto.ts
+    ├── guards/
+    │   ├── jwt-auth.guard.ts
+    │   └── jwt-refresh.guard.ts
+    ├── decorators/
+    │   ├── current-user.decorator.ts
+    │   └── platform.decorator.ts
+    ├── interceptors/
+    │   └── response.interceptor.ts   { success, data, message, meta }
+    └── filters/
+        └── http-exception.filter.ts  { success:false, message, errors }
 
-Backend API:
-  POST   /api/v1/auth/register     Đăng ký tài khoản
-  POST   /api/v1/auth/login        Đăng nhập
-  POST   /api/v1/auth/logout       Đăng xuất
-  POST   /api/v1/auth/refresh      Refresh access token
-  GET    /api/v1/auth/me           Thông tin user hiện tại
-  GET    /api/v1/users/me          Profile
-  PATCH  /api/v1/users/me          Cập nhật profile
-  GET    /api/v1/users/me/trips    Danh sách chuyến đi
-  GET    /api/v1/destinations      Danh sách điểm đến (filter, search, page)
-  GET    /api/v1/destinations/:slug Chi tiết điểm đến
-  POST   /api/v1/destinations      Tạo điểm đến (admin)
-  GET    /api/v1/destinations/seed Seed 8 điểm đến Việt Nam
+================================================================
+BACKEND — API ENDPOINTS
+================================================================
+Auth:
+  POST   /api/v1/auth/register
+  POST   /api/v1/auth/login
+  POST   /api/v1/auth/logout           [JWT]
+  POST   /api/v1/auth/refresh          [Refresh token]
+  GET    /api/v1/auth/me               [JWT]
 
-Database models:
-  User          — id, email, password, name, avatar, refreshToken
-  Destination   — id, name, slug, description, province, region,
-                  imageUrl, rating, reviewCount, tags, embedding(vector)
-  Place         — id, name, type, address, lat, lng, rating,
-                  priceRange, destinationId, embedding(vector)
-  Trip          — id, title, userId, startDate, endDate, budget, status
-  Itinerary     — id, tripId, day, date, items(JSON), aiGenerated
+Users:
+  GET    /api/v1/users/me              [JWT]
+  PATCH  /api/v1/users/me             [JWT]
+  GET    /api/v1/users/me/trips        [JWT]
+
+Destinations:
+  GET    /api/v1/destinations          ?search, region, tag, page, limit
+  GET    /api/v1/destinations/seed     Seed 8 điểm đến Việt Nam
+  GET    /api/v1/destinations/places/seed  Seed 12 địa điểm GPS
+  GET    /api/v1/destinations/:slug
+  GET    /api/v1/destinations/:slug/places
+  POST   /api/v1/destinations          [JWT]
+
+Trips:
+  POST   /api/v1/trips                 [JWT]
+  GET    /api/v1/trips                 [JWT]
+  GET    /api/v1/trips/:id             [JWT]
+  PATCH  /api/v1/trips/:id             [JWT]
+  DELETE /api/v1/trips/:id             [JWT]
+  POST   /api/v1/trips/:id/itinerary   [JWT]
+
+AI:
+  POST   /api/v1/ai/generate-itinerary [JWT]
+  POST   /api/v1/ai/chat               [JWT]
+
+Recommendations:
+  GET    /api/v1/recommendations/trending
+  GET    /api/v1/recommendations/search?query=
+  GET    /api/v1/recommendations/similar?destinationId=
+  GET    /api/v1/recommendations/places?query=
+  GET    /api/v1/recommendations/personalized  [JWT]
+  POST   /api/v1/recommendations/suggest
+
+Devices:
+  POST   /api/v1/devices/register      [JWT]
+  DELETE /api/v1/devices/:token        [JWT]
+  GET    /api/v1/devices               [JWT]
+
+Notifications:
+  GET    /api/v1/notifications         [JWT] ?page, limit
+  GET    /api/v1/notifications/unread/count [JWT]
+  PATCH  /api/v1/notifications/read-all    [JWT]
+  PATCH  /api/v1/notifications/:id/read    [JWT]
+
+Upload:
+  POST   /api/v1/upload/avatar         [JWT] multipart
+  POST   /api/v1/upload/trip-image     [JWT] multipart
+
+Swagger: http://localhost:3001/api/docs
+
+================================================================
+DATABASE MODELS (Prisma)
+================================================================
+User          id, email, password(hash), name, avatar,
+              refreshToken(hash), createdAt, updatedAt
+Destination   id, name, slug, description, province, region,
+              imageUrl, rating, reviewCount, tags[],
+              embedding vector(768)
+Place         id, name, type, address, lat, lng, rating,
+              priceRange, destinationId, embedding vector(768)
+Trip          id, title, description, userId, startDate,
+              endDate, budget, status, createdAt, updatedAt
+Itinerary     id, tripId, day, date, items(JSON), aiGenerated
+Device        id, userId, token, platform, deviceName,
+              appVersion, isActive, createdAt
+Notification  id, userId, title, body, data(JSON), isRead,
+              type, createdAt
 
 Seed data (8 điểm đến):
   Đà Lạt, Hà Giang, Đà Nẵng, Phú Quốc,
   Hội An, Sa Pa, Nha Trang, Hạ Long
 
-Frontend pages:
-  /                   Trang chủ
-  /destinations       Danh sách điểm đến
-  /auth/login         Đăng nhập
-  /auth/register      Đăng ký
+================================================================
+BACKEND — KEY DESIGN DECISIONS
+================================================================
+Response format (ResponseInterceptor):
+  { success: true, data: ..., message: "OK",
+    meta: { timestamp, version, page?, total?, ... } }
+
+Error format (HttpExceptionFilter):
+  { success: false, message: "...", errors: [...],
+    meta: { statusCode, path, timestamp } }
+
+Auth flow:
+  - Access token:  15 phút, JWT (JWT_ACCESS_SECRET)
+  - Refresh token: 7 ngày, JWT hash lưu DB (JWT_REFRESH_SECRET)
+  - bcrypt rounds: 10
+
+Security:
+  - Helmet (HTTP headers)
+  - ThrottlerModule: 10 req/s + 200 req/min
+  - CORS: web (3000), RN Metro (8081), Expo (19006)
+  - Headers: X-Platform, X-App-Version, X-Device-ID
+  - Parameterized SQL (Prisma.sql) — no injection
+  - ValidationPipe whitelist: true
+
+DI Tokens (bind interface → implementation):
+  USER_REPOSITORY         → UserPrismaRepository
+  TRIP_REPOSITORY         → TripPrismaRepository
+  DESTINATION_REPOSITORY  → DestinationPrismaRepository
+  DEVICE_REPOSITORY       → DevicePrismaRepository
+  NOTIFICATION_REPOSITORY → NotificationPrismaRepository
+  PUSH_SERVICE            → FcmService
+
+Pagination helper:
+  paginate(), buildPaginatedResult()
+  hasNext, hasPrev, nextCursor (mobile infinite scroll)
 
 ================================================================
-PHASE 2 — Trip Planner + AI Planner
+FRONTEND — Next.js 15
 ================================================================
-Mô tả: Tạo và quản lý chuyến đi, tích hợp Claude AI
+apps/web/src/
+├── app/
+│   ├── layout.tsx                  Inter font, Providers
+│   ├── globals.css                 Tailwind + Leaflet CSS
+│   ├── page.tsx                    Home: AI search, TripSuggest, trending
+│   ├── auth/
+│   │   ├── login/page.tsx          RHF + Yup
+│   │   └── register/page.tsx       RHF + Yup + confirmPassword
+│   ├── destinations/
+│   │   ├── page.tsx                List destinations
+│   │   └── [slug]/page.tsx         Detail + map + similar
+│   ├── trips/
+│   │   ├── page.tsx                My trips list
+│   │   ├── new/page.tsx            Create trip form
+│   │   ├── [id]/page.tsx           Detail: Timeline|Both|Map toggle
+│   │   └── [id]/plan/page.tsx      AI Planner form
+│   └── recommendations/page.tsx    AI suggestions result
+├── components/
+│   ├── ui/                         Shadcn base: Button, Input,
+│   │   button.tsx                  Textarea, Label, Select
+│   │   input.tsx
+│   │   textarea.tsx
+│   │   label.tsx
+│   │   select.tsx
+│   ├── form/                       RHF Controller wrappers
+│   │   FormInput.tsx   → export Input
+│   │   FormTextarea.tsx → export Textarea
+│   │   FormSelect.tsx  → export SelectField
+│   │   index.ts        barrel export
+│   ├── Map/TripMap.tsx             Leaflet (SSR-safe dynamic import)
+│   │                               Numbered markers, polyline, fit bounds
+│   ├── Timeline/ItineraryTimeline.tsx  Day sidebar + vertical timeline
+│   ├── navbar.tsx                  Auth-aware navigation
+│   └── providers.tsx               QueryClient + Auth provider
+├── hooks/
+│   ├── useAuth.ts                  login, register, logout mutations
+│   ├── useTrips.ts                 CRUD trips queries
+│   ├── useDestinations.ts          destinations queries
+│   ├── useAI.ts                    generate itinerary, chat
+│   └── useRecommendations.ts       semantic search, trending, suggest
+├── lib/
+│   ├── api.ts                      Axios + JWT interceptor + auto-refresh
+│   └── utils.ts                    cn() = clsx + tailwind-merge
+└── store/
+    └── auth.store.ts               Zustand persist: setAuth, setTokens, logout
 
-Backend API:
-  POST   /api/v1/trips             Tạo chuyến đi
-  GET    /api/v1/trips             Danh sách chuyến đi của user
-  GET    /api/v1/trips/:id         Chi tiết + itinerary
-  PATCH  /api/v1/trips/:id         Cập nhật
-  DELETE /api/v1/trips/:id         Xóa
-  POST   /api/v1/trips/:id/itinerary  Lưu lịch trình thủ công
-  POST   /api/v1/ai/generate-itinerary  Claude tạo lịch trình
-  POST   /api/v1/ai/chat           Chat với AI về du lịch
-
-AI Planner (Google Gemini 1.5 Flash):
-  - Nhận: điểm đến, ngày đi, ngân sách, sở thích, phong cách,
-          số người, yêu cầu đặc biệt
-  - Trả về: lịch trình JSON chi tiết mỗi ngày (5-8 hoạt động)
-            gồm: tên, mô tả, địa chỉ, chi phí ước tính, tips
-  - Tự động lưu vào DB nếu có tripId
-
-Frontend pages:
-  /trips              Danh sách chuyến đi
-  /trips/new          Tạo chuyến đi mới
-  /trips/:id          Chi tiết chuyến đi
-  /trips/:id/plan     AI Planner (tuỳ chỉnh → generate)
+Form component usage:
+  <Input control={control} name="email" label="Email" />
+  <Textarea control={control} name="note" label="Ghi chú" />
+  <SelectField control={control} name="region" label="Vùng"
+    options={[{ value: 'north', label: 'Miền Bắc' }]} />
+  permissionAction="View" → disabled field
 
 ================================================================
-PHASE 3 — Map + Timeline
+GO WORKER
 ================================================================
-Mô tả: Bản đồ tương tác và timeline lịch trình
-
-Map (Leaflet + OpenStreetMap, không cần API key):
-  - Đánh dấu số thứ tự cho mỗi hoạt động
-  - Màu theo loại (attraction, hotel, restaurant...)
-  - Polyline nối các điểm theo thứ tự
-  - Auto fit bounds
-
-Timeline:
-  - Sidebar chọn ngày với date/weekday
-  - Timeline dọc với icon theo loại hoạt động
-  - Hiển thị: giờ, tên, mô tả, địa chỉ, chi phí, tips
-  - Tổng chi phí ngày
-
-Trip detail page:
-  - Toggle 3 chế độ: Timeline | Cả hai | Bản đồ
-  - Full-screen layout
-
-Backend bổ sung:
-  GET /api/v1/destinations/places/seed   Seed 12 địa điểm với GPS
-  GET /api/v1/destinations/:slug/places  Lấy địa điểm theo điểm đến
-
-Frontend pages:
-  /destinations/:slug  Chi tiết điểm đến (map + places list)
-
-================================================================
-PHASE 4 — Go Worker + Queue
-================================================================
-Mô tả: Background jobs, crawling dữ liệu, tạo embeddings
-
-Cấu trúc Go:
-  config/       Load env vars
-  db/           pgxpool, queries cho embedding
-  queue/
-    publisher   RPush vào Redis
-    consumer    BLPop, handler registry
-  crawler/      Crawl địa điểm theo slug
-  embeddings/   Google text-embedding-004 API + mock fallback (768-dim)
-  jobs/         Wiring tất cả lại
-  api/          Health HTTP server
+apps/worker/
+├── main.go           Graceful shutdown, cron, health server
+├── config/config.go  Env vars (GoogleAPIKey, DB, Redis)
+├── db/db.go          pgxpool, Destination/Place structs,
+│                     GetDestinationsWithoutEmbeddings,
+│                     GetPlacesWithoutEmbeddings, UpdateEmbedding
+├── queue/
+│   ├── publisher.go  RPush to Redis (PublishCrawl, PublishEmbed)
+│   └── consumer.go   BLPop, handler registry, graceful cancel
+├── crawler/crawler.go  Simulated place data (da-lat, hoi-an,
+│                       da-nang, phu-quoc)
+├── embeddings/embeddings.go  Google text-embedding-004 REST API
+│                             768-dim, mockEmbedding fallback
+├── jobs/jobs.go      DailyCrawl + EmbeddingJob (destinations+places)
+└── api/health.go     GET /health, GET /
 
 Cron Schedule:
-  0 0 0 * * *     DailyCrawl   — Enqueue crawl tất cả destinations
-  0 0 */6 * * *   EmbeddingJob — Generate embeddings cho items mới
-  0 * * * * *     Health log   — Log worker alive
+  0 0 0 * * *     DailyCrawl   — crawl tất cả destinations
+  0 0 */6 * * *   EmbeddingJob — generate embeddings cho items mới
+  0 * * * * *     Health log
 
-Queue Messages:
-  crawl_destination  → crawler xử lý, upsert places vào DB
-  generate_embedding → embedder xử lý, lưu pgvector
-
-Health API:
-  GET http://localhost:3002/health   Status DB + Redis
-  GET http://localhost:3002/         Version info
-
-Crawl data (simulated, thay bằng API thật sau):
-  Đà Lạt: 5 địa điểm
-  Hội An:  4 địa điểm
-  Đà Nẵng: 4 địa điểm
-  Phú Quốc: 4 địa điểm
+Queue messages:
+  crawl_destination   → crawler xử lý, upsert places vào DB
+  generate_embedding  → embedder xử lý cả destinations + places
 
 ================================================================
-PHASE 5 — Recommendation Engine
+AI — GOOGLE GEMINI
 ================================================================
-Mô tả: Semantic search với pgvector, gợi ý cá nhân hóa
+Model:      gemini-1.5-flash  (generation)
+Embedding:  text-embedding-004 (768 dimensions)
 
-Backend API:
-  GET  /api/v1/recommendations/trending        Top destinations
-  GET  /api/v1/recommendations/search?query=   Semantic search
-  GET  /api/v1/recommendations/similar?destinationId=  Tương tự
-  GET  /api/v1/recommendations/places?query=   Tìm địa điểm
-  GET  /api/v1/recommendations/personalized    Gợi ý theo user
-  POST /api/v1/recommendations/suggest         AI gợi ý chuyến đi
+generateItinerary:
+  Input:  destination, days, budget, interests[], travelStyle,
+          groupSize, specialRequirements, tripId?
+  Output: JSON { days: [{ day, date, theme, items[] }] }
+          items: { time, name, description, address, cost, tips, type }
+  Auto-save to DB if tripId provided
 
-Cách hoạt động semantic search:
-  1. Query text → Google text-embedding-004 → embedding vector (768 dim)
-  2. pgvector cosine similarity với Destination.embedding
-  3. Trả về kết quả sắp xếp theo độ tương đồng
-  4. Fallback: text search nếu không có embedding API
+chat:
+  Input:  message, history[]
+  Output: AI response string
 
-Personalized:
-  - Lấy 5 trips gần nhất của user
-  - Build query từ title + description các trips
-  - Semantic search để tìm điểm đến phù hợp
-  - Nếu chưa có trips (cold start) → trả về trending
+getEmbedding:
+  Input:  text string
+  Output: number[768] | null (fallback on error)
 
-Trip Suggest (AI):
-  1. Semantic search tìm 5 destinations phù hợp
-  2. Gemini nhận destinations + prompt → gợi ý 3 chuyến đi
-  3. Mỗi gợi ý: title, destination, days, reason, highlights, budget
+suggestTrips:
+  Input:  destinations[], preferences { interests, budget, days, groupSize }
+  Output: [{ title, destination, days, reason, highlights[], budget }]
 
-Frontend pages:
-  /                   Home với AI search bar + TripSuggest widget
-  /recommendations    Kết quả gợi ý AI
-  /destinations/:slug Thêm "Điểm đến tương tự" (pgvector)
+Semantic search flow:
+  1. Query → getEmbedding → vector[768]
+  2. pgvector cosine similarity: embedding <=> vector
+  3. Fallback to text search if embedding fails
+
+================================================================
+MOBILE SUPPORT (BE only)
+================================================================
+- CORS: RN Metro (8081), Expo (19006), exp:// deep links
+- Headers: X-Platform (ios/android/web), X-App-Version, X-Device-ID
+- FCM push notifications (FcmService)
+- Device management: register/unregister token, per-user multi-device
+- Paginated responses với cursor support (infinite scroll)
+- Standardized response: { success, data, message, meta }
 
 ================================================================
 HƯỚNG DẪN CHẠY DỰ ÁN
@@ -205,8 +398,9 @@ HƯỚNG DẪN CHẠY DỰ ÁN
 3. SETUP API
    cd apps/api
    cp .env.example .env
-   (Điền GOOGLE_API_KEY vào .env)
+   # Điền GOOGLE_API_KEY vào .env
    yarn install
+   yarn prisma generate
    yarn prisma migrate dev --name init
    yarn start:dev
 
@@ -228,7 +422,7 @@ HƯỚNG DẪN CHẠY DỰ ÁN
    → Health: http://localhost:3002/health
 
 ================================================================
-BIẾN MÔI TRƯỜNG QUAN TRỌNG
+BIẾN MÔI TRƯỜNG
 ================================================================
 apps/api/.env:
   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/travel_planner
@@ -236,6 +430,7 @@ apps/api/.env:
   JWT_REFRESH_SECRET=<random-secret>
   GOOGLE_API_KEY=your-google-gemini-api-key
   FRONTEND_URL=http://localhost:3000
+  FCM_SERVER_KEY=your-fcm-server-key (optional)
   PORT=3001
 
 apps/web/.env.local:
@@ -250,13 +445,18 @@ apps/worker/.env:
 ================================================================
 TỔNG KẾT
 ================================================================
-Tổng số files:  ~106 files
-Phases hoàn thành: 5/5
+Tổng số files BE:  ~75 files (TypeScript)
+Tổng số files FE:  ~35 files (TypeScript/TSX)
+Tổng số files Go:  ~10 files
 
+Phases hoàn thành: 5/5 + Clean Architecture
   Phase 1 ✅  Auth + User + Destination
-  Phase 2 ✅  Trip Planner + AI Planner (Claude)
+  Phase 2 ✅  Trip Planner + AI Planner (Gemini)
   Phase 3 ✅  Map (Leaflet) + Timeline
   Phase 4 ✅  Go Worker + Redis Queue + Crawling + Embeddings
   Phase 5 ✅  Recommendation Engine + Semantic Search (pgvector)
+  Bonus  ✅  Shadcn UI + React Hook Form + Yup
+  Bonus  ✅  Mobile support (FCM, devices, CORS, pagination)
+  Bonus  ✅  Clean Architecture (domain/application/infrastructure/presentation)
 
 ================================================================

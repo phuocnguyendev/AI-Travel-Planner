@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useDestination } from '@/hooks/useDestinations';
 import { useSimilarDestinations } from '@/hooks/useRecommendations';
 import { useDestinationRoute, TravelMode } from '@/hooks/useRoutes';
+import { useHotelRecommendations } from '@/hooks/useAgent';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -26,6 +27,7 @@ export default function DestinationDetailPage() {
   const { data: similarDestinations } = useSimilarDestinations(destination?.id || '');
   const [mode, setMode] = useState<TravelMode | null>(null);
   const { data: route, isFetching: routeLoading } = useDestinationRoute(slug, mode);
+  const { data: hotelRec } = useHotelRecommendations(slug);
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center text-slate-400">Đang tải...</div>;
   if (!destination) return <div className="min-h-screen flex items-center justify-center text-slate-400">Không tìm thấy điểm đến</div>;
@@ -106,6 +108,32 @@ export default function DestinationDetailPage() {
             {places.length === 0 && (
               <div className="bg-white rounded-2xl p-8 text-center shadow-sm text-slate-400">
                 Chưa có thông tin địa điểm cụ thể
+              </div>
+            )}
+
+            {/* Hotel recommendations by itinerary compatibility */}
+            {hotelRec?.hotels?.length > 0 && (
+              <div className="bg-white rounded-2xl p-6 shadow-sm">
+                <h3 className="font-bold text-slate-800 mb-1">🏨 Khách sạn gợi ý</h3>
+                <p className="text-xs text-slate-400 mb-4">Xếp theo độ tương thích với các địa điểm ({hotelRec.pois} điểm)</p>
+                <div className="space-y-3">
+                  {hotelRec.hotels.map((h: any) => (
+                    <div key={h.id} className="p-3 bg-slate-50 rounded-xl">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-semibold text-slate-800 text-sm">{h.name}</h4>
+                        <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium flex-shrink-0">
+                          {h.compatibilityScore} điểm
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                        <span className="text-amber-500">⭐ {h.rating}</span>
+                        {h.priceRange && <span>{h.priceRange}</span>}
+                        <span>· {h.avgDistanceKm} km TB</span>
+                      </div>
+                      <p className="text-slate-500 text-xs mt-1">{h.explanation}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

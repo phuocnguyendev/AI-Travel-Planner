@@ -80,6 +80,10 @@ import { TripAssistantUseCase } from './application/use-cases/assistant/trip-ass
 import { WeatherAdjustUseCase } from './application/use-cases/assistant/weather-adjust.use-case';
 import { WeatherService } from './infrastructure/external/weather/weather.service';
 
+// AI Travel Agent (Phase 8)
+import { RunAgentUseCase } from './application/use-cases/agent/run-agent.use-case';
+import { HotelService } from './infrastructure/recommendation/hotel.service';
+
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
 import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
@@ -219,6 +223,8 @@ import { RoutesController } from './presentation/controllers/routes.controller';
     WeatherService,
     TripAssistantUseCase,
     WeatherAdjustUseCase,
+    HotelService,
+    RunAgentUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

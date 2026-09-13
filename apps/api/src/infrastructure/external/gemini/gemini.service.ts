@@ -253,6 +253,47 @@ Tổng breakdown phải bằng ${dto.total}.`;
     return { message: result.response.text() };
   }
 
+  /**
+   * Runs a tool-calling agent loop: the model may call the provided functions,
+   * whose results are fed back until it produces a final answer.
+   */
+  async runAgent(
+    goal: string,
+    functionDeclarations: any[],
+    handlers: Record<string, (args: any) => Promise<any>>,
+    maxSteps = 6,
+  ) {
+    const model = this.genAI.getGenerativeModel({
+      model: 'gemini-1.5-flash',
+      tools: [{ functionDeclarations }],
+      systemInstruction:
+        'Bạn là AI Travel Agent cho du lịch Việt Nam. Hãy dùng các công cụ để tìm địa điểm, kiểm tra thời tiết, tối ưu tuyến, chia ngân sách và gợi ý khách sạn, rồi tổng hợp một kế hoạch cuối cùng rõ ràng bằng tiếng Việt.',
+    });
+    const chat = model.startChat();
+    const trace: any[] = [];
+    let result = await chat.sendMessage(goal);
+
+    for (let step = 0; step < maxSteps; step++) {
+      const calls = result.response.functionCalls?.();
+      if (!calls || calls.length === 0) break;
+
+      const responses: any[] = [];
+      for (const call of calls) {
+        let out: any;
+        try {
+          out = handlers[call.name] ? await handlers[call.name](call.args || {}) : { error: `unknown tool ${call.name}` };
+        } catch (e) {
+          out = { error: (e as Error).message };
+        }
+        trace.push({ step, tool: call.name, args: call.args, ok: !out?.error });
+        responses.push({ functionResponse: { name: call.name, response: { result: out } } });
+      }
+      result = await chat.sendMessage(responses);
+    }
+
+    return { answer: result.response.text(), trace };
+  }
+
   async suggestTrips(destinations: any[], preferences: { interests: string[]; budget?: number; days?: number; groupSize?: number }) {
     const destList = destinations
       .map((d) => `- ${d.name} (${d.province || d.region}): ${d.description || ''}`)

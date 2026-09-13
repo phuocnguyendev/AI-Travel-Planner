@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -8,6 +8,7 @@ import { GetPersonalizedUseCase } from '../../application/use-cases/recommendati
 import { SuggestTripUseCase } from '../../application/use-cases/recommendations/suggest-trip.use-case';
 import { GetSimilarUseCase } from '../../application/use-cases/recommendations/get-similar.use-case';
 import { SearchPlacesUseCase } from '../../application/use-cases/recommendations/search-places.use-case';
+import { HotelService } from '../../infrastructure/recommendation/hotel.service';
 
 @ApiTags('Recommendations')
 @Controller('recommendations')
@@ -19,7 +20,14 @@ export class RecommendationsController {
     private suggestTrip: SuggestTripUseCase,
     private getSimilar: GetSimilarUseCase,
     private searchPlaces: SearchPlacesUseCase,
+    private hotels: HotelService,
   ) {}
+
+  @ApiOperation({ summary: 'Recommend hotels by itinerary compatibility for a destination' })
+  @Get('hotels/:slug')
+  hotelsFor(@Param('slug') slug: string) {
+    return this.hotels.recommend(slug);
+  }
 
   @ApiOperation({ summary: 'Trending destinations' })
   @Get('trending')

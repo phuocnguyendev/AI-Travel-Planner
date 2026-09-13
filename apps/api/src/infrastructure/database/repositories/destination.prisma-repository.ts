@@ -145,6 +145,12 @@ export class DestinationPrismaRepository implements IDestinationRepository {
       // Phu Quoc
       { name: 'Bai Sao', description: 'Bai bien dep nhat Phu Quoc', type: 'attraction', address: 'An Thoi, Phu Quoc', lat: 10.0283, lng: 103.9942, rating: 4.8, destinationId: destMap['phu-quoc'] },
       { name: 'VinWonders Phu Quoc', description: 'Cong vien giai tri lon nhat', type: 'activity', address: 'Bai Dai, Phu Quoc', lat: 10.3306, lng: 103.8606, rating: 4.5, destinationId: destMap['phu-quoc'] },
+      // Hotels (for hotel recommendation / compatibility scoring)
+      { name: 'Khach san Trung tam Da Lat', description: 'Khach san gan Ho Xuan Huong va cho', type: 'hotel', address: 'Bui Thi Xuan, Da Lat', lat: 11.9412, lng: 108.4370, rating: 4.4, priceRange: '$$', destinationId: destMap['da-lat'] },
+      { name: 'Resort ven ho Da Lat', description: 'Resort yen tinh ven ho', type: 'hotel', address: 'Ho Tuyen Lam, Da Lat', lat: 11.9010, lng: 108.4450, rating: 4.6, priceRange: '$$$', destinationId: destMap['da-lat'] },
+      { name: 'Homestay Pho co Hoi An', description: 'Homestay trong pho co', type: 'hotel', address: 'Tran Phu, Hoi An', lat: 15.8785, lng: 108.3300, rating: 4.5, priceRange: '$$', destinationId: destMap['hoi-an'] },
+      { name: 'Khach san bien My Khe', description: 'Khach san sat bai bien My Khe', type: 'hotel', address: 'Vo Nguyen Giap, Da Nang', lat: 16.0520, lng: 108.2450, rating: 4.5, priceRange: '$$', destinationId: destMap['da-nang'] },
+      { name: 'Resort Bai Truong Phu Quoc', description: 'Resort ven bien Bai Truong', type: 'hotel', address: 'Duong To, Phu Quoc', lat: 10.1800, lng: 103.9700, rating: 4.6, priceRange: '$$$', destinationId: destMap['phu-quoc'] },
     ].filter((p) => p.destinationId);
 
     for (const place of places) {

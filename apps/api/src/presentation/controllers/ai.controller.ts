@@ -11,6 +11,8 @@ import { PlanBudgetUseCase } from '../../application/use-cases/itinerary/plan-bu
 import { CheckBudgetUseCase } from '../../application/use-cases/itinerary/check-budget.use-case';
 import { TripAssistantUseCase } from '../../application/use-cases/assistant/trip-assistant.use-case';
 import { WeatherAdjustUseCase } from '../../application/use-cases/assistant/weather-adjust.use-case';
+import { RunAgentUseCase } from '../../application/use-cases/agent/run-agent.use-case';
+import { AgentDto } from '../dto/agent/agent.dto';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
 import { RegenerateDayDto, AdjustItineraryDto, PlanBudgetDto, CheckBudgetDto } from '../dto/itinerary/itinerary.dto';
@@ -30,7 +32,14 @@ export class AiController {
     private checkBudgetUseCase: CheckBudgetUseCase,
     private tripAssistantUseCase: TripAssistantUseCase,
     private weatherAdjustUseCase: WeatherAdjustUseCase,
+    private runAgentUseCase: RunAgentUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'AI Travel Agent — tool-calling loop (search, weather, route, budget, hotel)' })
+  @Post('agent')
+  agent(@Body() dto: AgentDto) {
+    return this.runAgentUseCase.execute(dto.goal);
+  }
 
   @ApiOperation({ summary: 'Generate AI itinerary' })
   @Post('generate-itinerary')

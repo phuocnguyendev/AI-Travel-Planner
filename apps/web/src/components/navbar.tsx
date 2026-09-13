@@ -15,6 +15,7 @@ export function Navbar() {
         <div className="flex items-center gap-6">
           <Link href="/destinations" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">Diem den</Link>
           <Link href="/search" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">🔍 Tìm kiếm</Link>
+          <Link href="/agent" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">🧠 AI Agent</Link>
           {user ? (
             <>
               <Link href="/chat" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">💬 Chat AI</Link>

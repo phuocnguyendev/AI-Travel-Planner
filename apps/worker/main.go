@@ -29,10 +29,10 @@ func main() {
 		database = nil
 	}
 
-	// Connect to Redis
-	publisher, err := queue.NewPublisher(cfg.RedisURL)
+	// Connect to RabbitMQ
+	publisher, err := queue.NewPublisher(cfg.RabbitMQURL)
 	if err != nil {
-		log.Printf("[main] Redis publisher failed: %v — running without queue", err)
+		log.Printf("[main] RabbitMQ publisher failed: %v — running without queue", err)
 		publisher = nil
 	}
 
@@ -46,7 +46,7 @@ func main() {
 		runner = jobs.New(database, publisher, cfg.GoogleAPIKey)
 
 		// Start queue consumer
-		consumer, err = queue.NewConsumer(cfg.RedisURL)
+		consumer, err = queue.NewConsumer(cfg.RabbitMQURL)
 		if err != nil {
 			log.Printf("[main] Consumer failed: %v", err)
 			consumer = nil
@@ -96,10 +96,8 @@ func main() {
 		})
 	}
 	if publisher != nil {
-		healthServer.AddCheck("redis", func() error {
-			pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			defer cancel()
-			return publisher.Ping(pingCtx)
+		healthServer.AddCheck("rabbitmq", func() error {
+			return publisher.Ping()
 		})
 	}
 	go healthServer.Start()

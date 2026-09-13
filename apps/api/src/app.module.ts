@@ -19,6 +19,7 @@ import { FcmService } from './infrastructure/external/push/fcm.service';
 import { GeminiService } from './infrastructure/external/gemini/gemini.service';
 import { LocalUploadService } from './infrastructure/external/upload/local-upload.service';
 import { ElasticsearchService } from './infrastructure/external/search/elasticsearch.service';
+import { RabbitMQService } from './infrastructure/external/messaging/rabbitmq.service';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -146,6 +147,7 @@ import { SearchController } from './presentation/controllers/search.controller';
     GeminiService,
     LocalUploadService,
     ElasticsearchService,
+    RabbitMQService,
 
     // Infrastructure — Auth strategies
     JwtStrategy,

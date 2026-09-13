@@ -6,6 +6,7 @@ import { GetDestinationUseCase } from '../../application/use-cases/destinations/
 import { GetDestinationPlacesUseCase } from '../../application/use-cases/destinations/get-destination-places.use-case';
 import { DestinationPrismaRepository } from '../../infrastructure/database/repositories/destination.prisma-repository';
 import { ElasticsearchService } from '../../infrastructure/external/search/elasticsearch.service';
+import { RabbitMQService } from '../../infrastructure/external/messaging/rabbitmq.service';
 
 @ApiTags('Destinations')
 @Controller('destinations')
@@ -16,6 +17,7 @@ export class DestinationsController {
     private getDestinationPlacesUseCase: GetDestinationPlacesUseCase,
     private destRepo: DestinationPrismaRepository,
     private es: ElasticsearchService,
+    private mq: RabbitMQService,
   ) {}
 
   @ApiOperation({ summary: 'List destinations' })
@@ -33,8 +35,11 @@ export class DestinationsController {
   @Get('seed')
   async seed() {
     const result = await this.destRepo.seedVietnamDestinations();
+    const destinations = await this.destRepo.findAllForIndex();
     // Keep the search index in sync with the seeded rows.
-    await this.es.bulkIndexDestinations(await this.destRepo.findAllForIndex());
+    await this.es.bulkIndexDestinations(destinations);
+    // Enqueue a crawl job per destination for the Go worker (via RabbitMQ).
+    for (const d of destinations) await this.mq.publishCrawl(d.slug, d.id);
     return result;
   }
 
@@ -65,6 +70,7 @@ export class DestinationsController {
   async create(@Body() dto: any) {
     const dest = await this.destRepo.create(dto);
     await this.es.indexDestination(dest);
+    await this.mq.publishCrawl(dest.slug, dest.id);
     return dest;
   }
 }

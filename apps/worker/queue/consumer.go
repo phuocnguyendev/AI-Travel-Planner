@@ -3,35 +3,49 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"sync"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	amqp "github.com/rabbitmq/amqp091-go"
 )
-
-// maxAttempts is the number of delivery tries before a message is dead-lettered.
-const maxAttempts = 3
 
 type Handler func(ctx context.Context, msg Message) error
 
 type Consumer struct {
-	client   *redis.Client
+	conn     *amqp.Connection
+	ch       *amqp.Channel
 	handlers map[string]Handler
+	wg       sync.WaitGroup
 	done     chan struct{}
 }
 
-func NewConsumer(redisURL string) (*Consumer, error) {
-	opts, err := redis.ParseURL(redisURL)
+func NewConsumer(url string) (*Consumer, error) {
+	conn, err := amqp.Dial(url)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("amqp dial failed: %w", err)
 	}
-	client := redis.NewClient(opts)
-	if err := client.Ping(context.Background()).Err(); err != nil {
-		return nil, err
+	ch, err := conn.Channel()
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("amqp channel failed: %w", err)
 	}
-	log.Println("[queue] Consumer connected to Redis")
+	if err := declareTopology(ch); err != nil {
+		ch.Close()
+		conn.Close()
+		return nil, fmt.Errorf("declare topology failed: %w", err)
+	}
+	// Fair dispatch: don't hand a consumer more than N unacked messages at once.
+	if err := ch.Qos(10, 0, false); err != nil {
+		ch.Close()
+		conn.Close()
+		return nil, fmt.Errorf("qos failed: %w", err)
+	}
+	log.Println("[queue] Consumer connected to RabbitMQ")
 	return &Consumer{
-		client:   client,
+		conn:     conn,
+		ch:       ch,
 		handlers: make(map[string]Handler),
 		done:     make(chan struct{}),
 	}, nil
@@ -41,105 +55,108 @@ func (c *Consumer) Register(msgType string, handler Handler) {
 	c.handlers[msgType] = handler
 }
 
+// Start consumes each queue in its own goroutine with manual ack.
 func (c *Consumer) Start(ctx context.Context, queues ...string) {
 	log.Printf("[queue] Consumer listening on: %v", queues)
-	go func() {
-		defer close(c.done)
-		for {
-			select {
-			case <-ctx.Done():
-				log.Println("[queue] Consumer stopped")
-				return
-			default:
-				result, err := c.client.BLPop(ctx, 2*time.Second, queues...).Result()
-				if err != nil {
-					if err != redis.Nil && ctx.Err() == nil {
-						log.Printf("[queue] BLPop error: %v", err)
-					}
-					continue
-				}
-				if len(result) < 2 {
-					continue
-				}
-
-				queueKey := result[0]
-				var msg Message
-				if err := json.Unmarshal([]byte(result[1]), &msg); err != nil {
-					log.Printf("[queue] Failed to parse message, dead-lettering raw: %v", err)
-					c.deadLetterRaw(result[1])
-					continue
-				}
-
-				handler, ok := c.handlers[msg.Type]
-				if !ok {
-					log.Printf("[queue] No handler for type %q — dead-lettering", msg.Type)
-					c.dead(msg)
-					continue
-				}
-
-				if err := handler(ctx, msg); err != nil {
-					log.Printf("[queue] Handler error for %s (attempt %d): %v", msg.Type, msg.Attempts+1, err)
-					c.retryOrDead(ctx, queueKey, msg)
-				}
-			}
+	for _, q := range queues {
+		deliveries, err := c.ch.Consume(q, "", false, false, false, false, nil)
+		if err != nil {
+			log.Printf("[queue] Failed to consume %s: %v", q, err)
+			continue
 		}
+		c.wg.Add(1)
+		go c.consumeLoop(ctx, q, deliveries)
+	}
+	go func() {
+		c.wg.Wait()
+		close(c.done)
 	}()
 }
 
-// retryOrDead re-queues a failed message for another attempt, or moves it to the
-// dead-letter queue once maxAttempts is reached. It uses a background context so
-// the re-queue still lands in Redis even during shutdown (ctx already cancelled).
-func (c *Consumer) retryOrDead(ctx context.Context, queueKey string, msg Message) {
-	msg.Attempts++
-	if msg.Attempts >= maxAttempts {
-		log.Printf("[queue] Message %q exhausted %d attempts — dead-lettering", msg.Type, maxAttempts)
-		c.dead(msg)
+func (c *Consumer) consumeLoop(ctx context.Context, queue string, deliveries <-chan amqp.Delivery) {
+	defer c.wg.Done()
+	for {
+		select {
+		case <-ctx.Done():
+			log.Printf("[queue] Consumer for %s stopped", queue)
+			return
+		case d, ok := <-deliveries:
+			if !ok {
+				return
+			}
+			c.handleDelivery(ctx, d)
+		}
+	}
+}
+
+func (c *Consumer) handleDelivery(ctx context.Context, d amqp.Delivery) {
+	var msg Message
+	if err := json.Unmarshal(d.Body, &msg); err != nil {
+		log.Printf("[queue] Bad message body, dead-lettering: %v", err)
+		_ = d.Nack(false, false) // no requeue → routed to DLX
 		return
 	}
 
-	// Small backoff before re-queueing so a single persistently-failing message
-	// doesn't spin in a tight BLPOP/RPUSH loop. Skip the wait if we're shutting down.
+	handler, ok := c.handlers[msg.Type]
+	if !ok {
+		log.Printf("[queue] No handler for type %q — dead-lettering", msg.Type)
+		_ = d.Nack(false, false)
+		return
+	}
+
+	if err := handler(ctx, msg); err != nil {
+		attempt := attemptOf(d) + 1
+		log.Printf("[queue] Handler error for %s (attempt %d/%d): %v", msg.Type, attempt, maxAttempts, err)
+		if attempt >= maxAttempts {
+			_ = d.Nack(false, false) // exhausted → DLX
+			return
+		}
+		c.requeue(ctx, d, attempt)
+		_ = d.Ack(false) // original acked; a fresh copy carries the incremented attempt
+		return
+	}
+
+	_ = d.Ack(false)
+}
+
+// requeue republishes the message to the same routing key with an incremented
+// attempt header, after a small ctx-aware backoff.
+func (c *Consumer) requeue(ctx context.Context, d amqp.Delivery, attempt int) {
 	if ctx.Err() == nil {
 		select {
 		case <-ctx.Done():
-		case <-time.After(time.Duration(msg.Attempts) * time.Second):
+		case <-time.After(time.Duration(attempt) * time.Second):
 		}
 	}
-
-	bg, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	pubCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	data, err := json.Marshal(msg)
+	err := c.ch.PublishWithContext(pubCtx, ExchangeEvents, d.RoutingKey, false, false, amqp.Publishing{
+		ContentType:  "application/json",
+		DeliveryMode: amqp.Persistent,
+		Headers:      amqp.Table{"x-attempt": int32(attempt)},
+		Body:         d.Body,
+	})
 	if err != nil {
-		log.Printf("[queue] Failed to marshal for retry: %v", err)
-		return
-	}
-	if err := c.client.RPush(bg, queueKey, data).Err(); err != nil {
-		log.Printf("[queue] Failed to re-queue message: %v", err)
+		log.Printf("[queue] Failed to requeue message: %v", err)
 	}
 }
 
-func (c *Consumer) dead(msg Message) {
-	bg, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return
+func attemptOf(d amqp.Delivery) int {
+	if d.Headers == nil {
+		return 0
 	}
-	if err := c.client.RPush(bg, QueueDead, data).Err(); err != nil {
-		log.Printf("[queue] Failed to dead-letter message: %v", err)
+	switch v := d.Headers["x-attempt"].(type) {
+	case int32:
+		return int(v)
+	case int:
+		return v
+	case int64:
+		return int(v)
 	}
+	return 0
 }
 
-func (c *Consumer) deadLetterRaw(raw string) {
-	bg, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := c.client.RPush(bg, QueueDead, raw).Err(); err != nil {
-		log.Printf("[queue] Failed to dead-letter raw message: %v", err)
-	}
-}
-
-// Wait blocks until the consumer loop has fully exited. Call it before Close so
-// an in-flight handler/re-queue finishes before the Redis client is torn down.
+// Wait blocks until all consume loops have exited.
 func (c *Consumer) Wait() {
 	if c.done != nil {
 		<-c.done
@@ -147,5 +164,10 @@ func (c *Consumer) Wait() {
 }
 
 func (c *Consumer) Close() {
-	c.client.Close()
+	if c.ch != nil {
+		c.ch.Close()
+	}
+	if c.conn != nil {
+		c.conn.Close()
+	}
 }

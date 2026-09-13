@@ -96,6 +96,27 @@ Hãy tạo lịch trình CHI TIẾT theo format JSON sau (KHÔNG thêm text ngo�
     return JSON.parse(jsonMatch[0]);
   }
 
+  /** Streams a chat reply chunk-by-chunk (for SSE / token-by-token UI). */
+  async *chatStream(message: string, history: { role: string; content: string }[] = []): AsyncGenerator<string> {
+    const model = this.genAI.getGenerativeModel({
+      model: 'gemini-1.5-flash',
+      systemInstruction: 'Bạn là trợ lý du lịch AI chuyên về Việt Nam. Trả lời bằng tiếng Việt, thân thiện và hữu ích.',
+    });
+
+    const chat = model.startChat({
+      history: history.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+    });
+
+    const result = await chat.sendMessageStream(message);
+    for await (const chunk of result.stream) {
+      const text = chunk.text();
+      if (text) yield text;
+    }
+  }
+
   async chat(message: string, history: { role: string; content: string }[] = []) {
     const model = this.genAI.getGenerativeModel({
       model: 'gemini-1.5-flash',

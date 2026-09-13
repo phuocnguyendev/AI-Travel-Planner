@@ -1,4 +1,5 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -27,5 +28,26 @@ export class AiController {
   @Post('chat')
   chat(@Body() dto: ChatDto) {
     return this.chatUseCase.execute(dto.message, dto.history);
+  }
+
+  @ApiOperation({ summary: 'Chat with AI — streamed token-by-token (SSE)' })
+  @Post('chat/stream')
+  async chatStream(@Body() dto: ChatDto, @Res() res: Response) {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    try {
+      for await (const delta of this.chatUseCase.executeStream(dto.message, dto.history)) {
+        res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+      }
+      res.write('event: done\ndata: {}\n\n');
+    } catch (e) {
+      res.write(`event: error\ndata: ${JSON.stringify({ message: (e as Error).message })}\n\n`);
+    } finally {
+      res.end();
+    }
   }
 }

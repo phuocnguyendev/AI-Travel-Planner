@@ -8,4 +8,8 @@ export class ChatUseCase {
   async execute(message: string, history: { role: string; content: string }[] = []) {
     return this.geminiService.chat(message, history);
   }
+
+  executeStream(message: string, history: { role: string; content: string }[] = []) {
+    return this.geminiService.chatStream(message, history);
+  }
 }

@@ -85,7 +85,12 @@ func (r *Runner) RegisterQueueHandlers(consumer *queue.Consumer) {
 		if err != nil {
 			return err
 		}
-		return r.crawler.CrawlDestination(ctx, result.Slug, result.ID)
+		if err := r.crawler.CrawlDestination(ctx, result.Slug, result.ID); err != nil {
+			return err
+		}
+		// Notify the API (→ WebSocket broadcast) that fresh data is available.
+		_ = r.publisher.PublishNotify(ctx, map[string]any{"event": "crawl_done", "slug": result.Slug})
+		return nil
 	})
 
 	consumer.Register("generate_embedding", func(ctx context.Context, msg queue.Message) error {

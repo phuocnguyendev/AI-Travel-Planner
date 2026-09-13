@@ -1,6 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { INotificationRepository, NOTIFICATION_REPOSITORY } from '../../../domain/repositories/notification.repository.interface';
 import { IDeviceRepository, DEVICE_REPOSITORY } from '../../../domain/repositories/device.repository.interface';
+import { RealtimeGateway } from '../../../infrastructure/realtime/realtime.gateway';
 
 export const PUSH_SERVICE = 'PUSH_SERVICE';
 
@@ -14,10 +15,13 @@ export class SendNotificationUseCase {
     @Inject(NOTIFICATION_REPOSITORY) private notifRepo: INotificationRepository,
     @Inject(DEVICE_REPOSITORY) private deviceRepo: IDeviceRepository,
     @Inject(PUSH_SERVICE) private pushService: IPushService,
+    private realtime: RealtimeGateway,
   ) {}
 
   async execute(userId: string, payload: { title: string; body: string; data?: Record<string, string>; type?: string }) {
-    await this.notifRepo.create({ userId, ...payload });
+    const notif = await this.notifRepo.create({ userId, ...payload });
+    // Real-time push to the user's connected tabs/devices via WebSocket.
+    this.realtime.emitToUser(userId, 'notification', notif);
     const tokens = await this.deviceRepo.getActiveTokens(userId);
     let sent = 0;
     for (const token of tokens) {

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/useAuth';
+import { NotificationBell } from '@/components/NotificationBell';
 
 export function Navbar() {
   const user = useAuthStore((s) => s.user);
@@ -16,7 +17,9 @@ export function Navbar() {
           <Link href="/search" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">🔍 Tìm kiếm</Link>
           {user ? (
             <>
+              <Link href="/chat" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">💬 Chat AI</Link>
               <Link href="/trips" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">Chuyen di</Link>
+              <NotificationBell />
               <button
                 onClick={() => logout.mutate()}
                 className="text-sm text-slate-500 hover:text-red-500 transition"

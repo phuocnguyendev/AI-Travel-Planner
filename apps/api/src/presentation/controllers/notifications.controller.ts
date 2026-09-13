@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -6,6 +6,7 @@ import { GetNotificationsUseCase } from '../../application/use-cases/notificatio
 import { MarkAsReadUseCase } from '../../application/use-cases/notifications/mark-as-read.use-case';
 import { MarkAllAsReadUseCase } from '../../application/use-cases/notifications/mark-all-as-read.use-case';
 import { GetUnreadCountUseCase } from '../../application/use-cases/notifications/get-unread-count.use-case';
+import { SendNotificationUseCase } from '../../application/use-cases/notifications/send-notification.use-case';
 
 @ApiTags('Notifications')
 @ApiBearerAuth()
@@ -17,7 +18,18 @@ export class NotificationsController {
     private markAsRead: MarkAsReadUseCase,
     private markAllAsRead: MarkAllAsReadUseCase,
     private getUnreadCount: GetUnreadCountUseCase,
+    private sendNotification: SendNotificationUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'Send yourself a test notification (demo real-time WebSocket push)' })
+  @Post('test')
+  test(@CurrentUser('id') userId: string, @Body() dto: { title?: string; body?: string }) {
+    return this.sendNotification.execute(userId, {
+      title: dto?.title || '🔔 Thông báo thử',
+      body: dto?.body || 'Đây là thông báo real-time gửi qua WebSocket.',
+      type: 'general',
+    });
+  }
 
   @ApiOperation({ summary: 'List notifications' })
   @Get()

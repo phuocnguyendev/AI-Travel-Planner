@@ -19,8 +19,9 @@ const (
 	QueueEmbed = "travel.embed"
 	QueueDead  = "travel.dead"
 
-	RoutingCrawl = "crawl.destination"
-	RoutingEmbed = "embed.generate"
+	RoutingCrawl  = "crawl.destination"
+	RoutingEmbed  = "embed.generate"
+	RoutingNotify = "notify.crawl_done"
 
 	// maxAttempts is the number of tries before a message is dead-lettered.
 	maxAttempts = 3
@@ -122,6 +123,13 @@ func (p *Publisher) PublishCrawl(ctx context.Context, slug, id string) error {
 func (p *Publisher) PublishEmbed(ctx context.Context, entityType, entityID, text string) error {
 	payload, _ := json.Marshal(EmbedPayload{EntityType: entityType, EntityID: entityID, Text: text})
 	return p.Publish(ctx, RoutingEmbed, Message{Type: "generate_embedding", Payload: payload})
+}
+
+// PublishNotify emits a system notification event (routing notify.#) that the
+// API consumes and broadcasts to connected clients over WebSocket.
+func (p *Publisher) PublishNotify(ctx context.Context, data map[string]any) error {
+	payload, _ := json.Marshal(data)
+	return p.Publish(ctx, RoutingNotify, Message{Type: "system_notification", Payload: payload})
 }
 
 // Ping reports whether the broker connection is still alive.

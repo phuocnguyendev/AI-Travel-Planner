@@ -20,6 +20,8 @@ import { GeminiService } from './infrastructure/external/gemini/gemini.service';
 import { LocalUploadService } from './infrastructure/external/upload/local-upload.service';
 import { ElasticsearchService } from './infrastructure/external/search/elasticsearch.service';
 import { RabbitMQService } from './infrastructure/external/messaging/rabbitmq.service';
+import { NotificationConsumer } from './infrastructure/external/messaging/notification.consumer';
+import { RealtimeGateway } from './infrastructure/realtime/realtime.gateway';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -148,6 +150,10 @@ import { SearchController } from './presentation/controllers/search.controller';
     LocalUploadService,
     ElasticsearchService,
     RabbitMQService,
+    NotificationConsumer,
+
+    // Real-time (WebSocket)
+    RealtimeGateway,
 
     // Infrastructure — Auth strategies
     JwtStrategy,

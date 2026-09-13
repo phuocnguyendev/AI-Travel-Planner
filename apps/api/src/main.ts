@@ -9,6 +9,7 @@ import * as path from 'path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './presentation/filters/http-exception.filter';
 import { ResponseInterceptor } from './presentation/interceptors/response.interceptor';
+import { RedisIoAdapter } from './infrastructure/realtime/redis-io.adapter';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -54,6 +55,13 @@ async function bootstrap() {
   // Global filters & interceptors
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new ResponseInterceptor());
+
+  // WebSocket adapter — use Redis pub/sub so real-time events fan out across
+  // instances; falls back to in-memory when Redis is unreachable.
+  const redisAdapter = new RedisIoAdapter(app);
+  if (await redisAdapter.connectToRedis(process.env.REDIS_URL || 'redis://localhost:6379')) {
+    app.useWebSocketAdapter(redisAdapter);
+  }
 
   // Swagger
   const config = new DocumentBuilder()

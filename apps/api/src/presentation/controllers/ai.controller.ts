@@ -5,8 +5,13 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { GenerateItineraryUseCase } from '../../application/use-cases/ai/generate-itinerary.use-case';
 import { ChatUseCase } from '../../application/use-cases/ai/chat.use-case';
+import { RegenerateDayUseCase } from '../../application/use-cases/itinerary/regenerate-day.use-case';
+import { AdjustItineraryUseCase } from '../../application/use-cases/itinerary/adjust-itinerary.use-case';
+import { PlanBudgetUseCase } from '../../application/use-cases/itinerary/plan-budget.use-case';
+import { CheckBudgetUseCase } from '../../application/use-cases/itinerary/check-budget.use-case';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
+import { RegenerateDayDto, AdjustItineraryDto, PlanBudgetDto, CheckBudgetDto } from '../dto/itinerary/itinerary.dto';
 
 @ApiTags('AI')
 @ApiBearerAuth()
@@ -16,6 +21,10 @@ export class AiController {
   constructor(
     private generateItineraryUseCase: GenerateItineraryUseCase,
     private chatUseCase: ChatUseCase,
+    private regenerateDayUseCase: RegenerateDayUseCase,
+    private adjustItineraryUseCase: AdjustItineraryUseCase,
+    private planBudgetUseCase: PlanBudgetUseCase,
+    private checkBudgetUseCase: CheckBudgetUseCase,
   ) {}
 
   @ApiOperation({ summary: 'Generate AI itinerary' })
@@ -28,6 +37,30 @@ export class AiController {
   @Post('chat')
   chat(@Body() dto: ChatDto) {
     return this.chatUseCase.execute(dto.message, dto.history);
+  }
+
+  @ApiOperation({ summary: 'Regenerate a single day of an itinerary' })
+  @Post('itinerary/regenerate-day')
+  regenerateDay(@Body() dto: RegenerateDayDto) {
+    return this.regenerateDayUseCase.execute(dto);
+  }
+
+  @ApiOperation({ summary: 'Adjust itinerary (more_food | more_sightseeing | less_walking | cheaper | free text)' })
+  @Post('itinerary/adjust')
+  adjustItinerary(@Body() dto: AdjustItineraryDto) {
+    return this.adjustItineraryUseCase.execute(dto);
+  }
+
+  @ApiOperation({ summary: 'Plan a budget breakdown' })
+  @Post('budget/plan')
+  planBudget(@Body() dto: PlanBudgetDto) {
+    return this.planBudgetUseCase.execute(dto);
+  }
+
+  @ApiOperation({ summary: 'Check an itinerary against a budget (deterministic)' })
+  @Post('budget/check')
+  checkBudget(@Body() dto: CheckBudgetDto) {
+    return this.checkBudgetUseCase.execute(dto);
   }
 
   @ApiOperation({ summary: 'Chat with AI — streamed token-by-token (SSE)' })

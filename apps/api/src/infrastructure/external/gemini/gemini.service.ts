@@ -117,6 +117,83 @@ Hãy tạo lịch trình CHI TIẾT theo format JSON sau (KHÔNG thêm text ngo�
     }
   }
 
+  /** Regenerate a single day of an itinerary, optionally avoiding places already used elsewhere. */
+  async regenerateDay(dto: {
+    destination: string;
+    totalDays: number;
+    day: number;
+    budget?: number;
+    interests?: string[];
+    travelStyle?: string;
+    groupSize?: number;
+    avoidPlaces?: string[];
+  }) {
+    const prompt = `Bạn là chuyên gia du lịch Việt Nam. Tạo lại lịch trình cho MỘT ngày cụ thể.
+
+Điểm đến: ${dto.destination}
+Ngày số: ${dto.day}/${dto.totalDays}
+Ngân sách/ngày: ${dto.budget ? `${Math.round(dto.budget / dto.totalDays).toLocaleString('vi-VN')} VNĐ` : 'Linh hoạt'}
+Sở thích: ${dto.interests?.join(', ') || 'Không'}
+Phong cách: ${dto.travelStyle || 'Cân bằng'}
+Số người: ${dto.groupSize || 1}
+${dto.avoidPlaces?.length ? `TRÁNH lặp các địa điểm đã có: ${dto.avoidPlaces.join(', ')}` : ''}
+
+Trả về JSON DUY NHẤT cho ngày này (KHÔNG markdown), gồm 5-8 hoạt động:
+{
+  "day": ${dto.day},
+  "title": "Tiêu đề ngày",
+  "theme": "Chủ đề",
+  "items": [
+    { "time": "08:00", "type": "breakfast", "name": "Tên", "description": "Mô tả", "duration": 60, "estimatedCost": 100000, "address": "Địa chỉ", "tips": "Lưu ý" }
+  ]
+}`;
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const result = await model.generateContent(prompt);
+    const jsonMatch = result.response.text().match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Could not parse day JSON');
+    return JSON.parse(jsonMatch[0]);
+  }
+
+  /** Adjust an itinerary according to a natural preference (more food / less walking / cheaper...). */
+  async adjustItinerary(days: any[], instruction: string) {
+    const prompt = `Bạn là chuyên gia du lịch. Điều chỉnh lịch trình dưới đây theo yêu cầu, GIỮ NGUYÊN cấu trúc JSON.
+
+YÊU CẦU: "${instruction}"
+
+LỊCH TRÌNH HIỆN TẠI:
+${JSON.stringify({ days }, null, 0)}
+
+Trả về JSON DUY NHẤT (KHÔNG markdown) với cùng cấu trúc { "days": [...] }, đã áp dụng yêu cầu (đổi/thêm/bớt hoạt động, cập nhật estimatedCost, time cho hợp lý).`;
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const result = await model.generateContent(prompt);
+    const jsonMatch = result.response.text().match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Could not parse adjusted itinerary JSON');
+    return JSON.parse(jsonMatch[0]);
+  }
+
+  /** Produce a budget breakdown + advice for a trip. */
+  async planBudget(dto: { total: number; days: number; groupSize?: number; travelStyle?: string }) {
+    const prompt = `Bạn là chuyên gia tài chính du lịch. Chia ngân sách chuyến đi Việt Nam.
+
+Tổng ngân sách: ${dto.total.toLocaleString('vi-VN')} VNĐ
+Số ngày: ${dto.days}
+Số người: ${dto.groupSize || 1}
+Phong cách: ${dto.travelStyle || 'Cân bằng'}
+
+Trả về JSON DUY NHẤT (KHÔNG markdown):
+{
+  "breakdown": { "hotel": 0, "food": 0, "transportation": 0, "activities": 0, "emergency": 0 },
+  "perDay": 0,
+  "notes": ["gợi ý tiết kiệm 1", "gợi ý 2"]
+}
+Tổng breakdown phải bằng ${dto.total}.`;
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const result = await model.generateContent(prompt);
+    const jsonMatch = result.response.text().match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Could not parse budget JSON');
+    return JSON.parse(jsonMatch[0]);
+  }
+
   async chat(message: string, history: { role: string; content: string }[] = []) {
     const model = this.genAI.getGenerativeModel({
       model: 'gemini-1.5-flash',

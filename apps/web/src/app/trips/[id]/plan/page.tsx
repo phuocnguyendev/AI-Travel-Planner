@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useGenerateItinerary } from '@/hooks/useAI';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -12,11 +13,21 @@ const ITEM_ICONS: Record<string, string> = {
   attraction: '🏛️', hotel: '🏨', transport: '🚗',
   activity: '🎯', cafe: '☕', restaurant: '🍜',
 };
+const ADJUSTMENTS = [
+  { command: 'more_food', label: '🍜 Nhiều ẩm thực' },
+  { command: 'more_sightseeing', label: '🏛️ Nhiều tham quan' },
+  { command: 'less_walking', label: '🚶 Ít đi bộ' },
+  { command: 'cheaper', label: '💸 Rẻ hơn' },
+];
 
 export default function PlanPage() {
   const { id } = useParams<{ id: string }>();
   const { data: trip, isLoading: tripLoading } = useTrip(id);
   const generate = useGenerateItinerary();
+  const regenerateDay = useRegenerateDay();
+  const adjust = useAdjustItinerary();
+  const planBudget = usePlanBudget();
+  const checkBudget = useCheckBudget();
 
   const [destination, setDestination] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -24,7 +35,13 @@ export default function PlanPage() {
   const [groupSize, setGroupSize] = useState(1);
   const [specialRequests, setSpecialRequests] = useState('');
   const [result, setResult] = useState<any>(null);
+  const [days, setDays] = useState<any[]>([]);
   const [activeDay, setActiveDay] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [budget, setBudget] = useState<any>(null);
+  const [budgetCheck, setBudgetCheck] = useState<any>(null);
+
+  const totalDays = days.length;
 
   const handleGenerate = async () => {
     if (!trip || !destination) return;
@@ -33,19 +50,63 @@ export default function PlanPage() {
       startDate: trip.startDate.split('T')[0],
       endDate: trip.endDate.split('T')[0],
       budget: trip.budget ?? undefined,
-      interests,
-      travelStyle,
-      groupSize,
+      interests, travelStyle, groupSize,
       specialRequests: specialRequests || undefined,
       tripId: id,
     });
     setResult(res);
+    // Backend returns { days }, older shape used { itinerary } — accept both.
+    setDays(res.itinerary || res.days || []);
     setActiveDay(0);
+    setBudget(null);
+    setBudgetCheck(null);
   };
 
-  const toggleInterest = (i: string) => {
-    setInterests((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]);
+  const handleAdjust = async (command: string) => {
+    if (!days.length) return;
+    setBusy(command);
+    try {
+      const res = await adjust.mutateAsync({ days, command });
+      setDays(res.days || days);
+      setBudgetCheck(null);
+    } finally { setBusy(null); }
   };
+
+  const handleRegenerateDay = async () => {
+    const current = days[activeDay];
+    if (!current) return;
+    setBusy('regen');
+    try {
+      const res = await regenerateDay.mutateAsync({
+        destination, totalDays, day: current.day,
+        budget: trip?.budget ?? undefined,
+        interests, travelStyle, groupSize, currentDays: days,
+      });
+      setDays((prev) => prev.map((d) => (d.day === current.day ? res.day : d)));
+      setBudgetCheck(null);
+    } finally { setBusy(null); }
+  };
+
+  const handlePlanBudget = async () => {
+    if (!trip?.budget) return;
+    setBusy('plan-budget');
+    try {
+      setBudget(await planBudget.mutateAsync({ total: trip.budget, days: totalDays || 1, groupSize, travelStyle }));
+    } finally { setBusy(null); }
+  };
+
+  const handleCheckBudget = async () => {
+    if (!trip?.budget || !days.length) return;
+    setBusy('check-budget');
+    try {
+      setBudgetCheck(await checkBudget.mutateAsync({ budget: trip.budget, days, groupSize }));
+    } finally { setBusy(null); }
+  };
+
+  const toggleInterest = (i: string) =>
+    setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
+
+  const fmt = (n?: number) => (n ?? 0).toLocaleString('vi-VN');
 
   if (tripLoading) {
     return <div className="min-h-screen flex items-center justify-center"><div className="text-slate-400">Đang tải...</div></div>;
@@ -53,7 +114,6 @@ export default function PlanPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
       <div className="bg-white border-b border-slate-100 px-6 py-4">
         <div className="max-w-6xl mx-auto flex items-center gap-4">
           <Link href="/trips" className="text-slate-400 hover:text-sky-600 transition">←</Link>
@@ -61,7 +121,7 @@ export default function PlanPage() {
             <h1 className="font-bold text-slate-800">{trip?.title}</h1>
             <p className="text-sm text-slate-400">
               {trip && `${new Date(trip.startDate).toLocaleDateString('vi-VN')} — ${new Date(trip.endDate).toLocaleDateString('vi-VN')}`}
-              {trip?.budget && ` · ${trip.budget.toLocaleString('vi-VN')}đ`}
+              {trip?.budget && ` · ${fmt(trip.budget)}đ`}
             </p>
           </div>
           <span className="ml-auto text-sm bg-violet-100 text-violet-600 px-3 py-1 rounded-full font-medium">🤖 AI Planner</span>
@@ -70,155 +130,138 @@ export default function PlanPage() {
 
       <div className="max-w-6xl mx-auto px-6 py-8">
         {!result ? (
-          /* Setup Form */
           <div className="max-w-2xl mx-auto">
             <div className="bg-white rounded-2xl shadow-sm p-8">
               <h2 className="text-xl font-bold text-slate-800 mb-1">Tuỳ chỉnh lịch trình AI</h2>
-              <p className="text-slate-400 text-sm mb-6">Claude AI sẽ tạo lịch trình chi tiết theo sở thích của bạn</p>
-
+              <p className="text-slate-400 text-sm mb-6">AI sẽ tạo lịch trình chi tiết theo sở thích của bạn</p>
               <div className="space-y-5">
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Điểm đến *</label>
-                  <input
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
+                  <input value={destination} onChange={(e) => setDestination(e.target.value)}
                     placeholder="VD: Đà Lạt, Hội An, Phú Quốc..."
-                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
+                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400" />
                 </div>
-
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-2">Sở thích</label>
                   <div className="flex flex-wrap gap-2">
                     {INTERESTS.map((i) => (
-                      <button
-                        key={i}
-                        onClick={() => toggleInterest(i)}
-                        className={`px-3 py-1.5 rounded-full text-sm transition ${interests.includes(i) ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                      >
-                        {i}
-                      </button>
+                      <button key={i} onClick={() => toggleInterest(i)}
+                        className={`px-3 py-1.5 rounded-full text-sm transition ${interests.includes(i) ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{i}</button>
                     ))}
                   </div>
                 </div>
-
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-2">Phong cách du lịch</label>
                   <div className="flex gap-2">
                     {STYLES.map((s) => (
-                      <button
-                        key={s}
-                        onClick={() => setTravelStyle(s)}
-                        className={`flex-1 py-2 rounded-xl text-sm font-medium transition ${travelStyle === s ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                      >
-                        {s}
-                      </button>
+                      <button key={s} onClick={() => setTravelStyle(s)}
+                        className={`flex-1 py-2 rounded-xl text-sm font-medium transition ${travelStyle === s ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{s}</button>
                     ))}
                   </div>
                 </div>
-
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Số người</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={groupSize}
-                    onChange={(e) => setGroupSize(Number(e.target.value))}
-                    className="w-24 border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
+                  <input type="number" min={1} max={20} value={groupSize} onChange={(e) => setGroupSize(Number(e.target.value))}
+                    className="w-24 border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400" />
                 </div>
-
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Yêu cầu đặc biệt</label>
-                  <textarea
-                    value={specialRequests}
-                    onChange={(e) => setSpecialRequests(e.target.value)}
-                    placeholder="VD: Có trẻ nhỏ, ăn chay, không leo núi..."
-                    rows={2}
-                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none"
-                  />
+                  <textarea value={specialRequests} onChange={(e) => setSpecialRequests(e.target.value)}
+                    placeholder="VD: Có trẻ nhỏ, ăn chay, không leo núi..." rows={2}
+                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none" />
                 </div>
-
-                <button
-                  onClick={handleGenerate}
-                  disabled={!destination || generate.isPending}
-                  className="w-full bg-violet-600 text-white py-3.5 rounded-xl font-semibold hover:bg-violet-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {generate.isPending ? (
-                    <>
-                      <span className="animate-spin">⟳</span>
-                      Claude đang tạo lịch trình... (30-60 giây)
-                    </>
-                  ) : (
-                    '✨ Tạo lịch trình với AI'
-                  )}
+                <button onClick={handleGenerate} disabled={!destination || generate.isPending}
+                  className="w-full bg-violet-600 text-white py-3.5 rounded-xl font-semibold hover:bg-violet-700 transition disabled:opacity-50 flex items-center justify-center gap-2">
+                  {generate.isPending ? (<><span className="animate-spin">⟳</span> AI đang tạo lịch trình... (30-60 giây)</>) : ('✨ Tạo lịch trình với AI')}
                 </button>
               </div>
             </div>
           </div>
         ) : (
-          /* Itinerary Result */
           <div>
             {/* Summary */}
-            <div className="bg-gradient-to-r from-violet-600 to-sky-600 text-white rounded-2xl p-6 mb-6">
+            <div className="bg-gradient-to-r from-violet-600 to-sky-600 text-white rounded-2xl p-6 mb-4">
               <h2 className="text-xl font-bold mb-2">{result.summary}</h2>
-              <div className="flex gap-6 text-sm text-white/80 mb-4">
-                <span>💰 Ước tính: {result.totalEstimatedCost?.toLocaleString('vi-VN')}đ</span>
-                <span>📅 {result.itinerary?.length} ngày</span>
+              <div className="flex gap-6 text-sm text-white/80">
+                <span>💰 Ước tính: {fmt(result.totalEstimatedCost)}đ</span>
+                <span>📅 {totalDays} ngày</span>
               </div>
-              {result.highlights?.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {result.highlights.map((h: string, i: number) => (
-                    <span key={i} className="bg-white/20 px-3 py-1 rounded-full text-sm">{h}</span>
-                  ))}
-                </div>
-              )}
             </div>
 
-            {/* Tips */}
-            {result.tips?.length > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6">
-                <h3 className="font-semibold text-amber-800 mb-2">💡 Mẹo du lịch</h3>
-                <ul className="space-y-1">
-                  {result.tips.map((t: string, i: number) => (
-                    <li key={i} className="text-amber-700 text-sm">• {t}</li>
-                  ))}
-                </ul>
+            {/* Adjustment toolbar */}
+            <div className="bg-white rounded-2xl p-4 mb-4 shadow-sm flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-500 mr-1">Điều chỉnh cả lịch trình:</span>
+              {ADJUSTMENTS.map((a) => (
+                <button key={a.command} onClick={() => handleAdjust(a.command)} disabled={!!busy}
+                  className="px-3 py-1.5 rounded-full text-sm bg-slate-100 text-slate-700 hover:bg-violet-100 hover:text-violet-700 transition disabled:opacity-40">
+                  {busy === a.command ? '⟳ ...' : a.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Budget panel */}
+            {trip?.budget ? (
+              <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className="font-semibold text-slate-700 text-sm">💰 Ngân sách {fmt(trip.budget)}đ</span>
+                  <button onClick={handlePlanBudget} disabled={!!busy}
+                    className="px-3 py-1 rounded-full text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200 disabled:opacity-40">
+                    {busy === 'plan-budget' ? '⟳' : 'Chia ngân sách'}
+                  </button>
+                  <button onClick={handleCheckBudget} disabled={!!busy}
+                    className="px-3 py-1 rounded-full text-xs bg-sky-100 text-sky-700 hover:bg-sky-200 disabled:opacity-40">
+                    {busy === 'check-budget' ? '⟳' : 'Kiểm tra vượt ngân sách'}
+                  </button>
+                </div>
+                {budget?.breakdown && (
+                  <div className="flex flex-wrap gap-3 text-sm text-slate-600 mt-2">
+                    {Object.entries(budget.breakdown).map(([k, v]) => (
+                      <span key={k} className="bg-slate-50 px-2 py-1 rounded-lg">{k}: <b>{fmt(v as number)}đ</b></span>
+                    ))}
+                  </div>
+                )}
+                {budgetCheck && (
+                  <div className={`mt-2 text-sm px-3 py-2 rounded-xl ${budgetCheck.overBudget ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                    {budgetCheck.overBudget ? '⚠️ ' : '✅ '}{budgetCheck.message} <span className="opacity-70">(ước tính {fmt(budgetCheck.estimatedCost)}đ)</span>
+                  </div>
+                )}
               </div>
-            )}
+            ) : null}
 
             <div className="flex gap-6">
               {/* Day tabs */}
               <div className="w-40 flex-shrink-0">
                 <div className="space-y-2 sticky top-20">
-                  {result.itinerary?.map((day: any, i: number) => (
-                    <button
-                      key={i}
-                      onClick={() => setActiveDay(i)}
-                      className={`w-full text-left px-4 py-3 rounded-xl transition ${activeDay === i ? 'bg-violet-600 text-white' : 'bg-white text-slate-600 hover:bg-violet-50'}`}
-                    >
+                  {days.map((day: any, i: number) => (
+                    <button key={i} onClick={() => setActiveDay(i)}
+                      className={`w-full text-left px-4 py-3 rounded-xl transition ${activeDay === i ? 'bg-violet-600 text-white' : 'bg-white text-slate-600 hover:bg-violet-50'}`}>
                       <div className="font-semibold text-sm">Ngày {day.day}</div>
-                      <div className="text-xs opacity-70">{new Date(day.date).toLocaleDateString('vi-VN', { month: 'short', day: 'numeric' })}</div>
+                      {day.date && <div className="text-xs opacity-70">{new Date(day.date).toLocaleDateString('vi-VN', { month: 'short', day: 'numeric' })}</div>}
                     </button>
                   ))}
-                  <button
-                    onClick={() => { setResult(null); }}
-                    className="w-full mt-4 text-center px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm hover:bg-slate-200 transition"
-                  >
+                  <button onClick={() => { setResult(null); setDays([]); }}
+                    className="w-full mt-4 text-center px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm hover:bg-slate-200 transition">
                     ↩ Làm lại
                   </button>
                 </div>
               </div>
 
               {/* Day detail */}
-              {result.itinerary?.[activeDay] && (
+              {days[activeDay] && (
                 <div className="flex-1">
                   <div className="bg-white rounded-2xl p-6 shadow-sm">
-                    <h3 className="text-lg font-bold text-slate-800 mb-1">{result.itinerary[activeDay].title}</h3>
-                    <p className="text-violet-600 text-sm mb-6">{result.itinerary[activeDay].theme}</p>
-                    <div className="space-y-4">
-                      {result.itinerary[activeDay].items?.map((item: any, i: number) => (
+                    <div className="flex items-start justify-between mb-1">
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-800">{days[activeDay].title}</h3>
+                        <p className="text-violet-600 text-sm">{days[activeDay].theme}</p>
+                      </div>
+                      <button onClick={handleRegenerateDay} disabled={!!busy}
+                        className="px-3 py-1.5 rounded-full text-sm bg-violet-50 text-violet-600 hover:bg-violet-100 transition disabled:opacity-40 flex-shrink-0">
+                        {busy === 'regen' ? '⟳ Đang tạo...' : '🔄 Tạo lại ngày này'}
+                      </button>
+                    </div>
+                    <div className="space-y-4 mt-6">
+                      {days[activeDay].items?.map((item: any, i: number) => (
                         <div key={i} className="flex gap-4">
                           <div className="text-center w-16 flex-shrink-0">
                             <div className="text-xs text-slate-400 font-mono">{item.time}</div>
@@ -228,15 +271,13 @@ export default function PlanPage() {
                             <div className="flex items-start justify-between mb-1">
                               <h4 className="font-semibold text-slate-800">{item.name}</h4>
                               {item.estimatedCost > 0 && (
-                                <span className="text-xs text-green-600 font-medium">{item.estimatedCost.toLocaleString('vi-VN')}đ</span>
+                                <span className="text-xs text-green-600 font-medium">{fmt(item.estimatedCost)}đ</span>
                               )}
                             </div>
                             <p className="text-slate-500 text-sm">{item.description}</p>
                             {item.address && <p className="text-slate-400 text-xs mt-1">📍 {item.address}</p>}
-                            {item.tips && (
-                              <p className="text-amber-600 text-xs mt-2 bg-amber-50 px-2 py-1 rounded-lg">💡 {item.tips}</p>
-                            )}
-                            <span className="text-xs text-slate-300 mt-1 block">{item.duration} phút</span>
+                            {item.tips && <p className="text-amber-600 text-xs mt-2 bg-amber-50 px-2 py-1 rounded-lg">💡 {item.tips}</p>}
+                            {item.duration ? <span className="text-xs text-slate-300 mt-1 block">{item.duration} phút</span> : null}
                           </div>
                         </div>
                       ))}

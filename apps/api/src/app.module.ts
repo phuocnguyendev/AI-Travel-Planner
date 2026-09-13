@@ -64,6 +64,12 @@ import { GetDestinationPlacesUseCase } from './application/use-cases/destination
 import { GenerateItineraryUseCase } from './application/use-cases/ai/generate-itinerary.use-case';
 import { ChatUseCase } from './application/use-cases/ai/chat.use-case';
 
+// Use Cases — Itinerary & Budget (Phase 5)
+import { RegenerateDayUseCase } from './application/use-cases/itinerary/regenerate-day.use-case';
+import { AdjustItineraryUseCase } from './application/use-cases/itinerary/adjust-itinerary.use-case';
+import { PlanBudgetUseCase } from './application/use-cases/itinerary/plan-budget.use-case';
+import { CheckBudgetUseCase } from './application/use-cases/itinerary/check-budget.use-case';
+
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
 import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
@@ -191,6 +197,10 @@ import { MetricsController } from './presentation/controllers/metrics.controller
     // Use Cases — AI
     GenerateItineraryUseCase,
     ChatUseCase,
+    RegenerateDayUseCase,
+    AdjustItineraryUseCase,
+    PlanBudgetUseCase,
+    CheckBudgetUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

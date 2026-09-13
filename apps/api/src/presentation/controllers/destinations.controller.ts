@@ -5,6 +5,7 @@ import { GetDestinationsUseCase } from '../../application/use-cases/destinations
 import { GetDestinationUseCase } from '../../application/use-cases/destinations/get-destination.use-case';
 import { GetDestinationPlacesUseCase } from '../../application/use-cases/destinations/get-destination-places.use-case';
 import { DestinationPrismaRepository } from '../../infrastructure/database/repositories/destination.prisma-repository';
+import { ElasticsearchService } from '../../infrastructure/external/search/elasticsearch.service';
 
 @ApiTags('Destinations')
 @Controller('destinations')
@@ -14,6 +15,7 @@ export class DestinationsController {
     private getDestinationUseCase: GetDestinationUseCase,
     private getDestinationPlacesUseCase: GetDestinationPlacesUseCase,
     private destRepo: DestinationPrismaRepository,
+    private es: ElasticsearchService,
   ) {}
 
   @ApiOperation({ summary: 'List destinations' })
@@ -29,14 +31,19 @@ export class DestinationsController {
 
   @ApiOperation({ summary: 'Seed Vietnam destinations' })
   @Get('seed')
-  seed() {
-    return this.destRepo.seedVietnamDestinations();
+  async seed() {
+    const result = await this.destRepo.seedVietnamDestinations();
+    // Keep the search index in sync with the seeded rows.
+    await this.es.bulkIndexDestinations(await this.destRepo.findAllForIndex());
+    return result;
   }
 
   @ApiOperation({ summary: 'Seed destination places' })
   @Get('places/seed')
-  seedPlaces() {
-    return this.destRepo.seedPlaces();
+  async seedPlaces() {
+    const result = await this.destRepo.seedPlaces();
+    await this.es.bulkIndexPlaces(await this.destRepo.findAllPlacesForIndex());
+    return result;
   }
 
   @ApiOperation({ summary: 'Get destination by slug' })
@@ -55,7 +62,9 @@ export class DestinationsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() dto: any) {
-    return this.destRepo.create(dto);
+  async create(@Body() dto: any) {
+    const dest = await this.destRepo.create(dto);
+    await this.es.indexDestination(dest);
+    return dest;
   }
 }

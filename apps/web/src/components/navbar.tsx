@@ -13,6 +13,7 @@ export function Navbar() {
         <Link href="/" className="text-xl font-bold text-sky-600">✈️ Vietnam Travel AI</Link>
         <div className="flex items-center gap-6">
           <Link href="/destinations" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">Diem den</Link>
+          <Link href="/search" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">🔍 Tìm kiếm</Link>
           {user ? (
             <>
               <Link href="/trips" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">Chuyen di</Link>
@@ -23,7 +24,7 @@ export function Navbar() {
                 Dang xuat
               </button>
               <div className="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center text-sky-700 font-bold text-sm">
-                {user.name[0].toUpperCase()}
+                {(user.name?.[0] ?? '?').toUpperCase()}
               </div>
             </>
           ) : (

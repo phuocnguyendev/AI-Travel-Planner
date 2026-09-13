@@ -76,6 +76,21 @@ export class DestinationPrismaRepository implements IDestinationRepository {
     return results.map((r) => ({ ...r, tags: r.tags || [], score: Number(r.similarity) }));
   }
 
+  async findAllForIndex() {
+    return this.prisma.destination.findMany({
+      select: {
+        id: true, name: true, slug: true, description: true, province: true,
+        region: true, imageUrl: true, rating: true, reviewCount: true, tags: true,
+      },
+    });
+  }
+
+  async findAllPlacesForIndex() {
+    return this.prisma.place.findMany({
+      include: { destination: { select: { slug: true } } },
+    });
+  }
+
   async getTrending(limit: number) {
     return this.prisma.destination.findMany({
       take: limit,

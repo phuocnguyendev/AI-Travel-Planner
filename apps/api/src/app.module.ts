@@ -18,6 +18,7 @@ import { DestinationPrismaRepository } from './infrastructure/database/repositor
 import { FcmService } from './infrastructure/external/push/fcm.service';
 import { GeminiService } from './infrastructure/external/gemini/gemini.service';
 import { LocalUploadService } from './infrastructure/external/upload/local-upload.service';
+import { ElasticsearchService } from './infrastructure/external/search/elasticsearch.service';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -66,6 +67,12 @@ import { SuggestTripUseCase } from './application/use-cases/recommendations/sugg
 import { GetSimilarUseCase } from './application/use-cases/recommendations/get-similar.use-case';
 import { SearchPlacesUseCase } from './application/use-cases/recommendations/search-places.use-case';
 
+// Use Cases — Search (Elasticsearch)
+import { SearchDestinationsUseCase } from './application/use-cases/search/search-destinations.use-case';
+import { AutocompleteUseCase } from './application/use-cases/search/autocomplete.use-case';
+import { NearbyPlacesUseCase } from './application/use-cases/search/nearby-places.use-case';
+import { ReindexUseCase } from './application/use-cases/search/reindex.use-case';
+
 // Use Cases — Devices
 import { RegisterDeviceUseCase } from './application/use-cases/devices/register-device.use-case';
 import { UnregisterDeviceUseCase } from './application/use-cases/devices/unregister-device.use-case';
@@ -88,6 +95,7 @@ import { RecommendationsController } from './presentation/controllers/recommenda
 import { DevicesController } from './presentation/controllers/devices.controller';
 import { NotificationsController } from './presentation/controllers/notifications.controller';
 import { UploadController } from './presentation/controllers/upload.controller';
+import { SearchController } from './presentation/controllers/search.controller';
 
 @Module({
   imports: [
@@ -110,6 +118,7 @@ import { UploadController } from './presentation/controllers/upload.controller';
     DevicesController,
     NotificationsController,
     UploadController,
+    SearchController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -136,6 +145,7 @@ import { UploadController } from './presentation/controllers/upload.controller';
     FcmService,
     GeminiService,
     LocalUploadService,
+    ElasticsearchService,
 
     // Infrastructure — Auth strategies
     JwtStrategy,
@@ -175,6 +185,12 @@ import { UploadController } from './presentation/controllers/upload.controller';
     SuggestTripUseCase,
     GetSimilarUseCase,
     SearchPlacesUseCase,
+
+    // Use Cases — Search (Elasticsearch)
+    SearchDestinationsUseCase,
+    AutocompleteUseCase,
+    NearbyPlacesUseCase,
+    ReindexUseCase,
 
     // Use Cases — Devices
     RegisterDeviceUseCase,

@@ -8,6 +8,9 @@ import { DeleteTripUseCase } from '../../application/use-cases/trips/delete-trip
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { ITripRepository, TRIP_REPOSITORY } from '../../domain/repositories/trip.repository.interface';
+import { CreateTripDto } from '../dto/trips/create-trip.dto';
+import { UpdateTripDto } from '../dto/trips/update-trip.dto';
+import { SaveItineraryDto } from '../dto/trips/save-itinerary.dto';
 
 @ApiTags('Trips')
 @ApiBearerAuth()
@@ -25,7 +28,7 @@ export class TripsController {
 
   @ApiOperation({ summary: 'Create a new trip' })
   @Post()
-  create(@CurrentUser('id') userId: string, @Body() dto: any) {
+  create(@CurrentUser('id') userId: string, @Body() dto: CreateTripDto) {
     return this.createTripUseCase.execute(userId, dto);
   }
 
@@ -43,7 +46,7 @@ export class TripsController {
 
   @ApiOperation({ summary: 'Update a trip' })
   @Patch(':id')
-  update(@CurrentUser('id') userId: string, @Param('id') id: string, @Body() dto: any) {
+  update(@CurrentUser('id') userId: string, @Param('id') id: string, @Body() dto: UpdateTripDto) {
     return this.updateTripUseCase.execute(id, userId, dto);
   }
 
@@ -55,11 +58,13 @@ export class TripsController {
 
   @ApiOperation({ summary: 'Save itinerary for a trip' })
   @Post(':id/itinerary')
-  saveItinerary(
+  async saveItinerary(
     @CurrentUser('id') userId: string,
     @Param('id') tripId: string,
-    @Body('itineraries') itineraries: any[],
+    @Body() dto: SaveItineraryDto,
   ) {
-    return this.tripRepo.saveItineraries(tripId, itineraries);
+    // Enforce ownership before mutating the trip's itinerary (throws 404/403)
+    await this.getTripUseCase.execute(tripId, userId);
+    return this.tripRepo.saveItineraries(tripId, dto.itineraries);
   }
 }

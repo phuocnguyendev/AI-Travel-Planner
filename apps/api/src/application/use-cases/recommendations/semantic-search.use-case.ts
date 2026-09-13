@@ -13,10 +13,19 @@ export class SemanticSearchUseCase {
 
   async execute(query: string, limit = 6, region?: string) {
     const embedding = await this.geminiService.getEmbedding(query);
-    if (!embedding) {
-      return this.destRepo.findAll({ search: query, region, limit });
+
+    if (embedding) {
+      const vectorStr = `[${embedding.join(',')}]`;
+      const results = await this.destRepo.semanticSearch(vectorStr, limit, region);
+      // Vector search only matches rows that already have embeddings. If none do
+      // yet (e.g. before the worker backfills them), degrade to text search
+      // instead of returning an empty list.
+      if (results.length > 0) return results;
+      this.logger.warn('Vector search returned no rows — falling back to text search');
     }
-    const vectorStr = `[${embedding.join(',')}]`;
-    return this.destRepo.semanticSearch(vectorStr, limit, region);
+
+    // Always return a plain array so the shape matches the vector-search branch.
+    const fallback = await this.destRepo.findAll({ search: query, region, limit });
+    return fallback.data;
   }
 }

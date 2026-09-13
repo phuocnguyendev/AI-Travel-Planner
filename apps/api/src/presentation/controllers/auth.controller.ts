@@ -7,6 +7,8 @@ import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-to
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { JwtRefreshGuard } from '../guards/jwt-refresh.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
+import { RegisterDto } from '../dto/auth/register.dto';
+import { LoginDto } from '../dto/auth/login.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -20,13 +22,13 @@ export class AuthController {
 
   @ApiOperation({ summary: 'Register a new user' })
   @Post('register')
-  register(@Body() dto: any) {
+  register(@Body() dto: RegisterDto) {
     return this.registerUseCase.execute(dto);
   }
 
   @ApiOperation({ summary: 'Login with email and password' })
   @Post('login')
-  login(@Body() dto: any) {
+  login(@Body() dto: LoginDto) {
     return this.loginUseCase.execute(dto.email, dto.password);
   }
 

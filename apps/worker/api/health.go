@@ -73,8 +73,17 @@ func (s *Server) Start() {
 	})
 
 	addr := ":" + s.port
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+	}
 	log.Printf("[api] Health server listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
-		log.Fatalf("[api] Server error: %v", err)
+	// Don't crash the whole worker if the health port can't bind — the cron/queue
+	// work is more important than the health endpoint.
+	if err := srv.ListenAndServe(); err != nil {
+		log.Printf("[api] Health server error: %v", err)
 	}
 }

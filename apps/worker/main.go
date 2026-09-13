@@ -41,13 +41,15 @@ func main() {
 	defer cancel()
 
 	var runner *jobs.Runner
+	var consumer *queue.Consumer
 	if database != nil && publisher != nil {
 		runner = jobs.New(database, publisher, cfg.GoogleAPIKey)
 
 		// Start queue consumer
-		consumer, err := queue.NewConsumer(cfg.RedisURL)
+		consumer, err = queue.NewConsumer(cfg.RedisURL)
 		if err != nil {
 			log.Printf("[main] Consumer failed: %v", err)
+			consumer = nil
 		} else {
 			runner.RegisterQueueHandlers(consumer)
 			consumer.Start(ctx, queue.QueueCrawl, queue.QueueEmbed)
@@ -95,7 +97,9 @@ func main() {
 	}
 	if publisher != nil {
 		healthServer.AddCheck("redis", func() error {
-			return nil // publisher already verified on connect
+			pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			return publisher.Ping(pingCtx)
 		})
 	}
 	go healthServer.Start()
@@ -110,6 +114,10 @@ func main() {
 	cancel()
 	cronCtx := c.Stop()
 	<-cronCtx.Done()
+	if consumer != nil {
+		consumer.Wait() // let any in-flight handler/re-queue finish first
+		consumer.Close()
+	}
 	if database != nil {
 		database.Close()
 	}

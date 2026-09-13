@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"log"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -12,11 +13,15 @@ type DB struct {
 }
 
 func Connect(databaseURL string) (*DB, error) {
-	pool, err := pgxpool.New(context.Background(), databaseURL)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
 		return nil, err
 	}
-	if err := pool.Ping(context.Background()); err != nil {
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
 		return nil, err
 	}
 	log.Println("[db] Connected to PostgreSQL")
@@ -65,6 +70,7 @@ func (d *DB) GetDestinationsWithoutEmbeddings(ctx context.Context) ([]Destinatio
 	for rows.Next() {
 		var dest Destination
 		if err := rows.Scan(&dest.ID, &dest.Name, &dest.Slug, &dest.Description, &dest.Province, &dest.Region, &dest.Tags); err != nil {
+			log.Printf("[db] skipping destination row: scan failed: %v", err)
 			continue
 		}
 		destinations = append(destinations, dest)
@@ -88,6 +94,7 @@ func (d *DB) GetPlacesWithoutEmbeddings(ctx context.Context) ([]Place, error) {
 	for rows.Next() {
 		var p Place
 		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.Type, &p.Address, &p.Lat, &p.Lng, &p.Rating, &p.DestinationID); err != nil {
+			log.Printf("[db] skipping place row: scan failed: %v", err)
 			continue
 		}
 		places = append(places, p)

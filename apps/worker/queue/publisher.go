@@ -13,11 +13,16 @@ const (
 	QueueCrawl  = "queue:crawl"
 	QueueEmbed  = "queue:embed"
 	QueueNotify = "queue:notify"
+	// QueueDead holds messages that exhausted their retries or had no handler,
+	// so they are inspectable instead of silently lost.
+	QueueDead = "queue:dead"
 )
 
 type Message struct {
 	Type    string          `json:"type"`
 	Payload json.RawMessage `json:"payload"`
+	// Attempts counts how many times delivery of this message has been tried.
+	Attempts int `json:"attempts,omitempty"`
 }
 
 type CrawlPayload struct {
@@ -64,6 +69,11 @@ func (p *Publisher) PublishCrawl(ctx context.Context, slug, id string) error {
 func (p *Publisher) PublishEmbed(ctx context.Context, entityType, entityID, text string) error {
 	payload, _ := json.Marshal(EmbedPayload{EntityType: entityType, EntityID: entityID, Text: text})
 	return p.Publish(ctx, QueueEmbed, Message{Type: "generate_embedding", Payload: payload})
+}
+
+// Ping checks Redis liveness (used by the health endpoint).
+func (p *Publisher) Ping(ctx context.Context) error {
+	return p.client.Ping(ctx).Err()
 }
 
 func (p *Publisher) Close() {

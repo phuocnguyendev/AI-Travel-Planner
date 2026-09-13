@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -33,8 +34,9 @@ func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32
 		return mockEmbedding(text), nil
 	}
 
-	// Google text-embedding-004 via REST API
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=%s", s.apiKey)
+	// Google text-embedding-004 via REST API. Send the key as a header, not a
+	// URL query param, so it does not leak into logs/proxies.
+	url := "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent"
 
 	reqBody := map[string]interface{}{
 		"model": "models/text-embedding-004",
@@ -51,6 +53,7 @@ func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", s.apiKey)
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -59,8 +62,12 @@ func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("[embeddings] Google API returned %d, using mock", resp.StatusCode)
-		return mockEmbedding(text), nil
+		// A configured key that fails (quota/auth/transient) must NOT silently
+		// write a fake vector — that would mark the row "done" and permanently
+		// pollute semantic search. Return an error so the row stays NULL and is
+		// retried on the next pass.
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("google embedding API returned %d: %s", resp.StatusCode, string(body))
 	}
 
 	var result struct {

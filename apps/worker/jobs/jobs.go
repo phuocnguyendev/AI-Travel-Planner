@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"log"
+	"sync"
 
 	"github.com/your-org/ai-travel-planner/worker/crawler"
 	"github.com/your-org/ai-travel-planner/worker/db"
@@ -15,6 +16,10 @@ type Runner struct {
 	crawler   *crawler.Crawler
 	embedder  *embeddings.Service
 	publisher *queue.Publisher
+	// embeddingMu guards against overlapping embedding passes (startup pass,
+	// 6h cron, and queue-triggered runs all select the same WHERE embedding IS
+	// NULL rows — running two at once double-generates and wastes API quota).
+	embeddingMu sync.Mutex
 }
 
 func New(database *db.DB, pub *queue.Publisher, apiKey string) *Runner {
@@ -40,6 +45,7 @@ func (r *Runner) DailyCrawl(ctx context.Context) {
 	for rows.Next() {
 		var id, slug string
 		if err := rows.Scan(&id, &slug); err != nil {
+			log.Printf("[jobs] DailyCrawl: skipping row: scan failed: %v", err)
 			continue
 		}
 		if err := r.publisher.PublishCrawl(ctx, slug, id); err != nil {
@@ -51,8 +57,15 @@ func (r *Runner) DailyCrawl(ctx context.Context) {
 	log.Printf("[jobs] DailyCrawl: enqueued %d destination crawl jobs", count)
 }
 
-// EmbeddingJob runs every 6 hours — processes items without embeddings
+// EmbeddingJob runs every 6 hours — processes items without embeddings.
+// If a pass is already running, this call is skipped rather than run concurrently.
 func (r *Runner) EmbeddingJob(ctx context.Context) {
+	if !r.embeddingMu.TryLock() {
+		log.Println("[jobs] EmbeddingJob: another pass is already running — skipping")
+		return
+	}
+	defer r.embeddingMu.Unlock()
+
 	log.Println("[jobs] EmbeddingJob: processing destinations...")
 	if err := r.embedder.ProcessDestinations(ctx); err != nil {
 		log.Printf("[jobs] EmbeddingJob destinations error: %v", err)
@@ -77,12 +90,8 @@ func (r *Runner) RegisterQueueHandlers(consumer *queue.Consumer) {
 
 	consumer.Register("generate_embedding", func(ctx context.Context, msg queue.Message) error {
 		log.Printf("[jobs] generate_embedding received")
-		if err := r.embedder.ProcessDestinations(ctx); err != nil {
-			log.Printf("[jobs] embedding destinations error: %v", err)
-		}
-		if err := r.embedder.ProcessPlaces(ctx); err != nil {
-			log.Printf("[jobs] embedding places error: %v", err)
-		}
+		// Reuse EmbeddingJob so this shares the overlap guard with the cron/startup passes.
+		r.EmbeddingJob(ctx)
 		return nil
 	})
 }

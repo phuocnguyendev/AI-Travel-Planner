@@ -102,6 +102,39 @@ func (d *DB) GetPlacesWithoutEmbeddings(ctx context.Context) ([]Place, error) {
 	return places, nil
 }
 
+type DestinationCoord struct {
+	Slug string
+	Name string
+	Lat  float64
+	Lng  float64
+}
+
+// GetDestinationCoords returns a representative coordinate per destination
+// (average of its places' coordinates).
+func (d *DB) GetDestinationCoords(ctx context.Context) ([]DestinationCoord, error) {
+	rows, err := d.Pool.Query(ctx, `
+		SELECT d.slug, d.name, AVG(p.lat) AS lat, AVG(p.lng) AS lng
+		FROM "Destination" d
+		JOIN "Place" p ON p."destinationId" = d.id
+		GROUP BY d.slug, d.name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var coords []DestinationCoord
+	for rows.Next() {
+		var c DestinationCoord
+		if err := rows.Scan(&c.Slug, &c.Name, &c.Lat, &c.Lng); err != nil {
+			log.Printf("[db] skipping destination coord: scan failed: %v", err)
+			continue
+		}
+		coords = append(coords, c)
+	}
+	return coords, nil
+}
+
 func (d *DB) UpsertPlace(ctx context.Context, p Place) error {
 	_, err := d.Pool.Exec(ctx, `
 		INSERT INTO "Place" (id, name, description, type, address, lat, lng, rating, "destinationId", "createdAt", "updatedAt")

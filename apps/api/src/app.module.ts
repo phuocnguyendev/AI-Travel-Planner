@@ -75,6 +75,11 @@ import { OptimizeRouteUseCase } from './application/use-cases/routes/optimize-ro
 import { OptimizeDestinationRouteUseCase } from './application/use-cases/routes/optimize-destination-route.use-case';
 import { RouteOptimizerService } from './infrastructure/routing/route-optimizer.service';
 
+// Assistant & Weather (Phase 7)
+import { TripAssistantUseCase } from './application/use-cases/assistant/trip-assistant.use-case';
+import { WeatherAdjustUseCase } from './application/use-cases/assistant/weather-adjust.use-case';
+import { WeatherService } from './infrastructure/external/weather/weather.service';
+
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
 import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
@@ -211,6 +216,9 @@ import { RoutesController } from './presentation/controllers/routes.controller';
     RouteOptimizerService,
     OptimizeRouteUseCase,
     OptimizeDestinationRouteUseCase,
+    WeatherService,
+    TripAssistantUseCase,
+    WeatherAdjustUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

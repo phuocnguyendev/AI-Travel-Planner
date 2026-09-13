@@ -51,14 +51,16 @@ export class NotificationConsumer implements OnModuleInit, OnModuleDestroy {
     try {
       const parsed = JSON.parse(msg.content.toString());
       const payload = parsed.payload || {};
-      if (payload.event === 'crawl_done') {
-        this.gateway.broadcast('system:update', {
-          type: 'crawl_done',
-          slug: payload.slug,
-          message: `Dữ liệu điểm đến "${payload.slug}" vừa được cập nhật`,
-          at: new Date().toISOString(),
-        });
-      }
+      const event = payload.event || 'update';
+      const message =
+        payload.message ||
+        (event === 'crawl_done' ? `Dữ liệu điểm đến "${payload.slug}" vừa được cập nhật` : 'Có cập nhật mới');
+      this.gateway.broadcast('system:update', {
+        type: event,
+        slug: payload.slug,
+        message,
+        at: new Date().toISOString(),
+      });
       this.channel.ack(msg);
     } catch (e) {
       this.logger.warn(`Bad notify message: ${(e as Error).message}`);

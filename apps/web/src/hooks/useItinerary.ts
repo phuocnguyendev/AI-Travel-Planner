@@ -36,3 +36,17 @@ export function useCheckBudget() {
       api.post('/ai/budget/check', data).then((r) => r.data),
   });
 }
+
+export function useTripAssistant() {
+  return useMutation({
+    mutationFn: (data: { days: any[]; message: string; context?: string }) =>
+      api.post('/ai/assistant', data).then((r) => r.data),
+  });
+}
+
+export function useWeatherAdjust() {
+  return useMutation({
+    mutationFn: (data: { days: any[]; lat: number; lng: number; date?: string; place?: string }) =>
+      api.post('/ai/itinerary/weather-adjust', data).then((r) => r.data),
+  });
+}

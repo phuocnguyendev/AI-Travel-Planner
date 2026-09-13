@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sync"
 
@@ -9,12 +10,14 @@ import (
 	"github.com/your-org/ai-travel-planner/worker/db"
 	"github.com/your-org/ai-travel-planner/worker/embeddings"
 	"github.com/your-org/ai-travel-planner/worker/queue"
+	"github.com/your-org/ai-travel-planner/worker/weather"
 )
 
 type Runner struct {
 	db        *db.DB
 	crawler   *crawler.Crawler
 	embedder  *embeddings.Service
+	weather   *weather.Service
 	publisher *queue.Publisher
 	// embeddingMu guards against overlapping embedding passes (startup pass,
 	// 6h cron, and queue-triggered runs all select the same WHERE embedding IS
@@ -27,8 +30,34 @@ func New(database *db.DB, pub *queue.Publisher, apiKey string) *Runner {
 		db:        database,
 		crawler:   crawler.New(database),
 		embedder:  embeddings.New(apiKey, database),
+		weather:   weather.New(),
 		publisher: pub,
 	}
+}
+
+// WeatherCheck fetches the forecast per destination and, when rain is likely,
+// publishes a weather alert that the API broadcasts over WebSocket.
+func (r *Runner) WeatherCheck(ctx context.Context) {
+	coords, err := r.db.GetDestinationCoords(ctx)
+	if err != nil {
+		log.Printf("[jobs] WeatherCheck: failed to load coords: %v", err)
+		return
+	}
+	log.Printf("[jobs] WeatherCheck: checking %d destinations", len(coords))
+	for _, c := range coords {
+		f, err := r.weather.GetForecast(ctx, c.Lat, c.Lng, 12)
+		if err != nil {
+			log.Printf("[jobs] WeatherCheck: %s forecast failed: %v", c.Slug, err)
+			continue
+		}
+		if f.MaxRainProb >= 60 {
+			msg := fmt.Sprintf("Dự báo mưa tại %s (khả năng %d%%) — cân nhắc dời hoạt động ngoài trời vào buổi sáng.", c.Name, f.MaxRainProb)
+			_ = r.publisher.PublishNotify(ctx, "weather_alert", map[string]any{
+				"event": "weather_alert", "slug": c.Slug, "rainProb": f.MaxRainProb, "message": msg,
+			})
+		}
+	}
+	log.Println("[jobs] WeatherCheck: done")
 }
 
 // DailyCrawl runs every night at midnight — enqueues crawl jobs for all destinations
@@ -89,7 +118,7 @@ func (r *Runner) RegisterQueueHandlers(consumer *queue.Consumer) {
 			return err
 		}
 		// Notify the API (→ WebSocket broadcast) that fresh data is available.
-		_ = r.publisher.PublishNotify(ctx, map[string]any{"event": "crawl_done", "slug": result.Slug})
+		_ = r.publisher.PublishNotify(ctx, "crawl_done", map[string]any{"event": "crawl_done", "slug": result.Slug})
 		return nil
 	})
 

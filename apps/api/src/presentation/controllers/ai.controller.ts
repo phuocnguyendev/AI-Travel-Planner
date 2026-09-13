@@ -9,9 +9,12 @@ import { RegenerateDayUseCase } from '../../application/use-cases/itinerary/rege
 import { AdjustItineraryUseCase } from '../../application/use-cases/itinerary/adjust-itinerary.use-case';
 import { PlanBudgetUseCase } from '../../application/use-cases/itinerary/plan-budget.use-case';
 import { CheckBudgetUseCase } from '../../application/use-cases/itinerary/check-budget.use-case';
+import { TripAssistantUseCase } from '../../application/use-cases/assistant/trip-assistant.use-case';
+import { WeatherAdjustUseCase } from '../../application/use-cases/assistant/weather-adjust.use-case';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
 import { RegenerateDayDto, AdjustItineraryDto, PlanBudgetDto, CheckBudgetDto } from '../dto/itinerary/itinerary.dto';
+import { TripAssistantDto, WeatherAdjustDto } from '../dto/assistant/assistant.dto';
 
 @ApiTags('AI')
 @ApiBearerAuth()
@@ -25,6 +28,8 @@ export class AiController {
     private adjustItineraryUseCase: AdjustItineraryUseCase,
     private planBudgetUseCase: PlanBudgetUseCase,
     private checkBudgetUseCase: CheckBudgetUseCase,
+    private tripAssistantUseCase: TripAssistantUseCase,
+    private weatherAdjustUseCase: WeatherAdjustUseCase,
   ) {}
 
   @ApiOperation({ summary: 'Generate AI itinerary' })
@@ -61,6 +66,18 @@ export class AiController {
   @Post('budget/check')
   checkBudget(@Body() dto: CheckBudgetDto) {
     return this.checkBudgetUseCase.execute(dto);
+  }
+
+  @ApiOperation({ summary: 'Trip assistant — reads current itinerary and proposes edits' })
+  @Post('assistant')
+  assistant(@Body() dto: TripAssistantDto) {
+    return this.tripAssistantUseCase.execute(dto);
+  }
+
+  @ApiOperation({ summary: 'Adjust itinerary for weather (rain → move outdoor activities)' })
+  @Post('itinerary/weather-adjust')
+  weatherAdjust(@Body() dto: WeatherAdjustDto) {
+    return this.weatherAdjustUseCase.execute(dto);
   }
 
   @ApiOperation({ summary: 'Chat with AI — streamed token-by-token (SSE)' })

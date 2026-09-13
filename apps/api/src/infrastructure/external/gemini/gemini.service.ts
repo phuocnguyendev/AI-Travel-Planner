@@ -171,6 +171,48 @@ Trả về JSON DUY NHẤT (KHÔNG markdown) với cùng cấu trúc { "days": [
     return JSON.parse(jsonMatch[0]);
   }
 
+  /** Trip assistant: reads the current itinerary and proposes edits (not a brand-new plan). */
+  async assistant(days: any[], message: string, context?: string) {
+    const prompt = `Bạn là trợ lý du lịch. Người dùng ĐÃ CÓ lịch trình dưới đây. Hãy ĐỀ XUẤT THAY ĐỔI dựa trên yêu cầu, KHÔNG tạo plan hoàn toàn mới.
+
+${context ? `Bối cảnh: ${context}\n` : ''}YÊU CẦU NGƯỜI DÙNG: "${message}"
+
+LỊCH TRÌNH HIỆN TẠI:
+${JSON.stringify({ days }, null, 0)}
+
+Trả về JSON DUY NHẤT (KHÔNG markdown):
+{
+  "reply": "Giải thích ngắn gọn thay đổi bằng tiếng Việt",
+  "suggestedDays": [ ...lịch trình đã sửa với cùng cấu trúc... ] hoặc null nếu không cần đổi
+}`;
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const result = await model.generateContent(prompt);
+    const jsonMatch = result.response.text().match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return { reply: result.response.text(), suggestedDays: null };
+    try {
+      return JSON.parse(jsonMatch[0]);
+    } catch {
+      return { reply: result.response.text(), suggestedDays: null };
+    }
+  }
+
+  /** Reschedule outdoor activities away from rainy hours. */
+  async weatherAdjust(days: any[], rainyHours: number[], place: string) {
+    const prompt = `Bạn là trợ lý du lịch. Trời có khả năng MƯA tại ${place} vào các giờ: ${rainyHours.join(', ')}h.
+Hãy điều chỉnh lịch trình: chuyển hoạt động NGOÀI TRỜI (tham quan, biển, công viên) ra khỏi các giờ mưa (ưu tiên buổi sáng khô ráo), và đưa hoạt động TRONG NHÀ (bảo tàng, cafe, mua sắm, ăn uống) vào giờ mưa. GIỮ NGUYÊN cấu trúc JSON.
+
+LỊCH TRÌNH:
+${JSON.stringify({ days }, null, 0)}
+
+Trả về JSON DUY NHẤT (KHÔNG markdown):
+{ "days": [...], "notes": ["thay đổi 1", "thay đổi 2"] }`;
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const result = await model.generateContent(prompt);
+    const jsonMatch = result.response.text().match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Could not parse weather-adjusted itinerary');
+    return JSON.parse(jsonMatch[0]);
+  }
+
   /** Produce a budget breakdown + advice for a trip. */
   async planBudget(dto: { total: number; days: number; groupSize?: number; travelStyle?: string }) {
     const prompt = `Bạn là chuyên gia tài chính du lịch. Chia ngân sách chuyến đi Việt Nam.

@@ -70,6 +70,11 @@ func main() {
 			runner.EmbeddingJob(ctx)
 		})
 
+		// Weather check every 3 hours → publishes rain alerts
+		c.AddFunc("0 0 */3 * * *", func() {
+			runner.WeatherCheck(ctx)
+		})
+
 	}
 
 	// Health check log every minute
@@ -85,6 +90,7 @@ func main() {
 			time.Sleep(10 * time.Second)
 			log.Println("[main] Running startup embedding pass...")
 			runner.EmbeddingJob(ctx)
+			runner.WeatherCheck(ctx)
 		}()
 	}
 

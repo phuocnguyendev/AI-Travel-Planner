@@ -2,9 +2,19 @@
 import { useState } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+
+// Representative coordinates for weather adjustment (matched by folded name).
+const DEST_COORDS: Record<string, { lat: number; lng: number }> = {
+  'da lat': { lat: 11.94, lng: 108.44 }, 'hoi an': { lat: 15.88, lng: 108.34 },
+  'da nang': { lat: 16.05, lng: 108.22 }, 'phu quoc': { lat: 10.29, lng: 103.98 },
+  'ha noi': { lat: 21.03, lng: 105.85 }, 'ho chi minh': { lat: 10.82, lng: 106.63 },
+  'nha trang': { lat: 12.24, lng: 109.19 }, 'ha long': { lat: 20.91, lng: 107.18 },
+  'sa pa': { lat: 22.34, lng: 103.84 }, 'ha giang': { lat: 22.82, lng: 104.98 },
+};
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
 
 const INTERESTS = ['Ẩm thực', 'Văn hóa', 'Thiên nhiên', 'Mua sắm', 'Chụp ảnh', 'Phiêu lưu', 'Nghỉ dưỡng', 'Lịch sử'];
 const STYLES = ['Tiết kiệm', 'Cân bằng', 'Thoải mái', 'Sang trọng'];
@@ -28,6 +38,8 @@ export default function PlanPage() {
   const adjust = useAdjustItinerary();
   const planBudget = usePlanBudget();
   const checkBudget = useCheckBudget();
+  const assistant = useTripAssistant();
+  const weatherAdjust = useWeatherAdjust();
 
   const [destination, setDestination] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -40,8 +52,12 @@ export default function PlanPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [budget, setBudget] = useState<any>(null);
   const [budgetCheck, setBudgetCheck] = useState<any>(null);
+  const [assistantMsg, setAssistantMsg] = useState('');
+  const [assistantRes, setAssistantRes] = useState<any>(null);
+  const [weatherRes, setWeatherRes] = useState<any>(null);
 
   const totalDays = days.length;
+  const coords = DEST_COORDS[fold(destination)];
 
   const handleGenerate = async () => {
     if (!trip || !destination) return;
@@ -100,6 +116,34 @@ export default function PlanPage() {
     setBusy('check-budget');
     try {
       setBudgetCheck(await checkBudget.mutateAsync({ budget: trip.budget, days, groupSize }));
+    } finally { setBusy(null); }
+  };
+
+  const handleAssistant = async () => {
+    if (!assistantMsg.trim() || !days.length) return;
+    setBusy('assistant');
+    try {
+      const res = await assistant.mutateAsync({ days, message: assistantMsg, context: `Điểm đến: ${destination}` });
+      setAssistantRes(res);
+    } finally { setBusy(null); }
+  };
+
+  const applyAssistant = () => {
+    if (assistantRes?.suggestedDays?.length) {
+      setDays(assistantRes.suggestedDays);
+      setAssistantRes(null);
+      setAssistantMsg('');
+      setBudgetCheck(null);
+    }
+  };
+
+  const handleWeather = async () => {
+    if (!coords || !days.length) return;
+    setBusy('weather');
+    try {
+      const res = await weatherAdjust.mutateAsync({ days, lat: coords.lat, lng: coords.lng, place: destination });
+      setWeatherRes(res);
+      if (res.adjusted && res.days) { setDays(res.days); setBudgetCheck(null); }
     } finally { setBusy(null); }
   };
 
@@ -227,6 +271,46 @@ export default function PlanPage() {
                 )}
               </div>
             ) : null}
+
+            {/* Trip Assistant + Weather */}
+            <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-semibold text-slate-700 text-sm">🤖 Trợ lý chuyến đi</span>
+                {coords && (
+                  <button onClick={handleWeather} disabled={!!busy}
+                    className="px-3 py-1 rounded-full text-xs bg-cyan-100 text-cyan-700 hover:bg-cyan-200 disabled:opacity-40">
+                    {busy === 'weather' ? '⟳' : '🌦️ Điều chỉnh theo thời tiết'}
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <input value={assistantMsg} onChange={(e) => setAssistantMsg(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleAssistant(); }}
+                  placeholder='VD: "Ngày mai đi 3 chỗ gần nhau, ăn tối chỗ local"'
+                  className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                <button onClick={handleAssistant} disabled={!!busy || !assistantMsg.trim()}
+                  className="px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-700 disabled:opacity-40">
+                  {busy === 'assistant' ? '⟳' : 'Hỏi'}
+                </button>
+              </div>
+
+              {weatherRes && (
+                <div className={`mt-2 text-sm px-3 py-2 rounded-xl ${weatherRes.adjusted ? 'bg-cyan-50 text-cyan-800' : 'bg-slate-50 text-slate-600'}`}>
+                  {weatherRes.adjusted ? '🌧️ Đã điều chỉnh theo dự báo mưa. ' : ''}{(weatherRes.notes || []).join(' ')}
+                </div>
+              )}
+              {assistantRes && (
+                <div className="mt-2 bg-violet-50 rounded-xl p-3">
+                  <p className="text-sm text-slate-700">{assistantRes.reply}</p>
+                  {assistantRes.hasChanges && (
+                    <button onClick={applyAssistant}
+                      className="mt-2 px-3 py-1 rounded-full text-xs bg-violet-600 text-white hover:bg-violet-700">
+                      ✅ Áp dụng thay đổi
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="flex gap-6">
               {/* Day tabs */}

@@ -70,6 +70,11 @@ import { AdjustItineraryUseCase } from './application/use-cases/itinerary/adjust
 import { PlanBudgetUseCase } from './application/use-cases/itinerary/plan-budget.use-case';
 import { CheckBudgetUseCase } from './application/use-cases/itinerary/check-budget.use-case';
 
+// Use Cases — Routes (Phase 6)
+import { OptimizeRouteUseCase } from './application/use-cases/routes/optimize-route.use-case';
+import { OptimizeDestinationRouteUseCase } from './application/use-cases/routes/optimize-destination-route.use-case';
+import { RouteOptimizerService } from './infrastructure/routing/route-optimizer.service';
+
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
 import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
@@ -108,6 +113,7 @@ import { NotificationsController } from './presentation/controllers/notification
 import { UploadController } from './presentation/controllers/upload.controller';
 import { SearchController } from './presentation/controllers/search.controller';
 import { MetricsController } from './presentation/controllers/metrics.controller';
+import { RoutesController } from './presentation/controllers/routes.controller';
 
 @Module({
   imports: [
@@ -132,6 +138,7 @@ import { MetricsController } from './presentation/controllers/metrics.controller
     UploadController,
     SearchController,
     MetricsController,
+    RoutesController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -201,6 +208,9 @@ import { MetricsController } from './presentation/controllers/metrics.controller
     AdjustItineraryUseCase,
     PlanBudgetUseCase,
     CheckBudgetUseCase,
+    RouteOptimizerService,
+    OptimizeRouteUseCase,
+    OptimizeDestinationRouteUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

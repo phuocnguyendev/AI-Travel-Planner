@@ -1,3 +1,5 @@
+// Must be first so auto-instrumentation can patch libraries before they load.
+import './infrastructure/observability/tracing';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';

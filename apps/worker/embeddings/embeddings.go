@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/your-org/ai-travel-planner/worker/db"
+	"github.com/your-org/ai-travel-planner/worker/metrics"
 )
 
 type Service struct {
@@ -31,6 +32,7 @@ func New(apiKey string, database *db.DB) *Service {
 func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32, error) {
 	if s.apiKey == "" {
 		log.Println("[embeddings] No API key — using mock embedding")
+		metrics.EmbeddingsGenerated.WithLabelValues("mock").Inc()
 		return mockEmbedding(text), nil
 	}
 
@@ -81,6 +83,7 @@ func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32
 	if len(result.Embedding.Values) == 0 {
 		return nil, fmt.Errorf("empty embedding response")
 	}
+	metrics.EmbeddingsGenerated.WithLabelValues("google").Inc()
 	return result.Embedding.Values, nil
 }
 

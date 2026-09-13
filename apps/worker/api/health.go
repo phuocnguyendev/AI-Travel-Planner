@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/your-org/ai-travel-planner/worker/metrics"
 )
 
 type HealthResponse struct {
@@ -63,6 +65,9 @@ func (s *Server) Start() {
 		}
 		json.NewEncoder(w).Encode(resp)
 	})
+
+	// Prometheus metrics
+	mux.Handle("/metrics", metrics.Handler())
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

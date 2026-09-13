@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/your-org/ai-travel-planner/worker/db"
+	"github.com/your-org/ai-travel-planner/worker/metrics"
 )
 
 // Simulated crawl data — in production replace with real API calls
@@ -90,6 +91,7 @@ func (c *Crawler) CrawlDestination(ctx context.Context, slug, destinationID stri
 			log.Printf("[crawler] Failed to upsert place %s: %v", p.Name, err)
 			continue
 		}
+		metrics.PlacesUpserted.Inc()
 		log.Printf("[crawler] Saved: %s", p.Name)
 	}
 

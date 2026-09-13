@@ -9,6 +9,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/your-org/ai-travel-planner/worker/metrics"
 )
 
 type Handler func(ctx context.Context, msg Message) error
@@ -104,18 +105,25 @@ func (c *Consumer) handleDelivery(ctx context.Context, d amqp.Delivery) {
 		return
 	}
 
-	if err := handler(ctx, msg); err != nil {
+	start := time.Now()
+	err := handler(ctx, msg)
+	metrics.JobDuration.WithLabelValues(msg.Type).Observe(time.Since(start).Seconds())
+
+	if err != nil {
 		attempt := attemptOf(d) + 1
 		log.Printf("[queue] Handler error for %s (attempt %d/%d): %v", msg.Type, attempt, maxAttempts, err)
 		if attempt >= maxAttempts {
+			metrics.JobsProcessed.WithLabelValues(msg.Type, "dead").Inc()
 			_ = d.Nack(false, false) // exhausted → DLX
 			return
 		}
+		metrics.JobsProcessed.WithLabelValues(msg.Type, "retry").Inc()
 		c.requeue(ctx, d, attempt)
 		_ = d.Ack(false) // original acked; a fresh copy carries the incremented attempt
 		return
 	}
 
+	metrics.JobsProcessed.WithLabelValues(msg.Type, "success").Inc()
 	_ = d.Ack(false)
 }
 

@@ -4,7 +4,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MulterModule } from '@nestjs/platform-express';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 
 // Infrastructure — Database
 import { PrismaService } from './infrastructure/database/prisma.service';
@@ -22,6 +22,8 @@ import { ElasticsearchService } from './infrastructure/external/search/elasticse
 import { RabbitMQService } from './infrastructure/external/messaging/rabbitmq.service';
 import { NotificationConsumer } from './infrastructure/external/messaging/notification.consumer';
 import { RealtimeGateway } from './infrastructure/realtime/realtime.gateway';
+import { MetricsService } from './infrastructure/observability/metrics.service';
+import { MetricsInterceptor } from './presentation/interceptors/metrics.interceptor';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -99,6 +101,7 @@ import { DevicesController } from './presentation/controllers/devices.controller
 import { NotificationsController } from './presentation/controllers/notifications.controller';
 import { UploadController } from './presentation/controllers/upload.controller';
 import { SearchController } from './presentation/controllers/search.controller';
+import { MetricsController } from './presentation/controllers/metrics.controller';
 
 @Module({
   imports: [
@@ -122,9 +125,12 @@ import { SearchController } from './presentation/controllers/search.controller';
     NotificationsController,
     UploadController,
     SearchController,
+    MetricsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
+    MetricsService,
 
     // Infrastructure — Database
     PrismaService,

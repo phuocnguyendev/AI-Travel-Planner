@@ -33,11 +33,21 @@ const DEST_CENTERS: Record<string, [number, number]> = {
   'ha giang': [22.8231, 104.9840],
 };
 
+// Fold Vietnamese diacritics so 'Hồ Xuân Hương' matches the ASCII lookup keys.
+function normalize(str: string): string {
+  return (str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
 function extractMapPoints(itinerary: any[]): any[] {
   const points: any[] = [];
   itinerary.forEach((day) => {
     (day.items || []).forEach((item: any) => {
-      const key = item.name?.toLowerCase();
+      const key = normalize(item.name);
       const coords = PLACE_COORDS[key];
       if (coords) {
         points.push({ ...coords, label: item.name, type: item.type, day: day.day, time: item.time });
@@ -48,8 +58,8 @@ function extractMapPoints(itinerary: any[]): any[] {
 }
 
 function guessCenter(itineraries: any[]): [number, number] | undefined {
+  const allText = normalize(JSON.stringify(itineraries));
   for (const [key, coords] of Object.entries(DEST_CENTERS)) {
-    const allText = JSON.stringify(itineraries).toLowerCase();
     if (allText.includes(key)) return coords;
   }
   return undefined;

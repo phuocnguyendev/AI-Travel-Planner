@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useAuthStore } from '@/store/auth.store';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { Navbar } from '@/components/navbar';
 
 export default function TripsPage() {
   const user = useAuthStore((s) => s.user);
@@ -27,6 +28,8 @@ export default function TripsPage() {
   };
 
   return (
+    <>
+    <Navbar />
     <div className="min-h-screen bg-slate-50 py-12 px-6">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-8">
@@ -93,5 +96,6 @@ export default function TripsPage() {
         )}
       </div>
     </div>
+    </>
   );
 }

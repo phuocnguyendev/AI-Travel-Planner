@@ -3,6 +3,7 @@ import { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { AiRateLimitGuard } from '../guards/ai-rate-limit.guard';
+import { AiAvailableGuard } from '../guards/ai-available.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { GenerateItineraryUseCase } from '../../application/use-cases/ai/generate-itinerary.use-case';
 import { ChatUseCase } from '../../application/use-cases/ai/chat.use-case';
@@ -25,7 +26,7 @@ import { TripAssistantDto, WeatherAdjustDto } from '../dto/assistant/assistant.d
 
 @ApiTags('AI')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, AiAvailableGuard)
 @Controller('ai')
 export class AiController {
   constructor(

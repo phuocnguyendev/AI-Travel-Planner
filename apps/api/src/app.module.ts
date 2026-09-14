@@ -26,6 +26,8 @@ import { MetricsService } from './infrastructure/observability/metrics.service';
 import { MetricsInterceptor } from './presentation/interceptors/metrics.interceptor';
 import { RedisService } from './infrastructure/cache/redis.service';
 import { AiRateLimitGuard } from './presentation/guards/ai-rate-limit.guard';
+import { AiAvailableGuard } from './presentation/guards/ai-available.guard';
+import { IdempotencyInterceptor } from './presentation/interceptors/idempotency.interceptor';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -166,10 +168,12 @@ import { SharedController } from './presentation/controllers/shared.controller';
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
     MetricsService,
     RedisService,
     AiRateLimitGuard,
+    AiAvailableGuard,
 
     // Infrastructure — Database
     PrismaService,

@@ -3,6 +3,7 @@ import { GeminiService } from '../../../infrastructure/external/gemini/gemini.se
 import { ItineraryValidationService } from '../../../infrastructure/planning/itinerary-validation.service';
 import { RepairService } from '../../../infrastructure/planning/repair.service';
 import { ScoringService } from '../../../infrastructure/planning/scoring.service';
+import { PreferenceService } from '../../../infrastructure/preference/preference.service';
 import { ITripRepository, TRIP_REPOSITORY } from '../../../domain/repositories/trip.repository.interface';
 import { ConstraintModel } from '../../../domain/planning/constraint.model';
 
@@ -34,6 +35,7 @@ export class PlanTripUseCase {
     private validator: ItineraryValidationService,
     private repair: RepairService,
     private scorer: ScoringService,
+    private preferences: PreferenceService,
     @Inject(TRIP_REPOSITORY) private tripRepo: ITripRepository,
   ) {}
 
@@ -50,10 +52,12 @@ export class PlanTripUseCase {
     }
     const numDays = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
 
-    // 1) Constraints
-    let constraints: ConstraintModel = input.constraints || ({} as ConstraintModel);
+    // 1) Constraints — stored preferences as a base, overridden by explicit input.
+    const base = await this.preferences.toConstraints(userId);
+    let constraints: ConstraintModel = { ...base, ...(input.constraints || {}) } as ConstraintModel;
     if (!input.constraints && input.freeText) {
-      constraints = await this.gemini.extractConstraints(input.freeText);
+      const extracted = await this.gemini.extractConstraints(input.freeText);
+      constraints = { ...base, ...extracted } as ConstraintModel;
     }
     if (input.budget && !constraints.budget) constraints.budget = { currency: 'VND', max: input.budget } as any;
     if (input.groupSize && !constraints.travelers) constraints.travelers = input.groupSize;

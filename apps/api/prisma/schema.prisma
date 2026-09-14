@@ -21,6 +21,39 @@ model User {
   trips         Trip[]
   devices       Device[]
   notifications Notification[]
+  preference    TravelPreference?
+  prefEvents    PreferenceEvent[]
+}
+
+// Persistent travel preference profile (F7).
+model TravelPreference {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  travelStyle         String?
+  interests           String[]
+  walkingTolerance    Int? // km per day
+  wakeTime            String? // "08:00"
+  intensity           String? // low | medium | high
+  foodRestrictions    String[]
+  transportPreference String[]
+  hotelPreference     String?
+  budgetStyle         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+// Lightweight feedback signals (F7) — reliable event data, no ML yet.
+model PreferenceEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String // like | dislike | save | not_interested | avoid
+  placeId       String?
+  destinationId String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Device {

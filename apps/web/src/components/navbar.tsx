@@ -19,6 +19,7 @@ export function Navbar() {
           {user ? (
             <>
               <Link href="/chat" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">💬 Chat AI</Link>
+              <Link href="/preferences" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">⚙️ Sở thích</Link>
               <Link href="/trips" className="text-slate-600 hover:text-sky-600 transition text-sm font-medium">Chuyen di</Link>
               <NotificationBell />
               <button

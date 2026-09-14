@@ -101,6 +101,8 @@ import { ScoreItineraryUseCase } from './application/use-cases/planning/score-it
 import { ItineraryValidationService } from './infrastructure/planning/itinerary-validation.service';
 import { RepairService } from './infrastructure/planning/repair.service';
 import { ScoringService } from './infrastructure/planning/scoring.service';
+import { PreferenceService } from './infrastructure/preference/preference.service';
+import { PreferencesController } from './presentation/controllers/preferences.controller';
 
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
@@ -168,6 +170,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     MetricsController,
     RoutesController,
     SharedController,
+    PreferencesController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -258,6 +261,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     ItineraryValidationService,
     RepairService,
     ScoringService,
+    PreferenceService,
     ExtractConstraintsUseCase,
     ValidateItineraryUseCase,
     PlanTripUseCase,

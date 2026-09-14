@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { parseWithSchema } from '../../common/json';
 import { ItinerarySchema, ItineraryDaySchema } from '../../../domain/planning/itinerary.schema';
 import { ConstraintModel, ConstraintModelSchema, EMPTY_CONSTRAINTS } from '../../../domain/planning/constraint.model';
+import { MetricsService } from '../../observability/metrics.service';
+
+const GEMINI_MODEL = 'gemini-1.5-flash';
 
 @Injectable()
 export class GeminiService {
@@ -13,10 +16,24 @@ export class GeminiService {
 
   private readonly configured: boolean;
 
-  constructor(private configService: ConfigService) {
+  constructor(private configService: ConfigService, private metrics: MetricsService) {
     const key = this.configService.get('GOOGLE_API_KEY') || '';
     this.configured = !!key;
     this.genAI = new GoogleGenerativeAI(key);
+  }
+
+  /** generateContent + record token/cost/latency metrics (R4). Returns text. */
+  private async trackedGenerate(model: any, prompt: string, feature: string): Promise<string> {
+    const t0 = Date.now();
+    try {
+      const res = await model.generateContent(prompt);
+      const u = res.response.usageMetadata || {};
+      this.metrics.recordAi(feature, GEMINI_MODEL, u.promptTokenCount || 0, u.candidatesTokenCount || 0, (Date.now() - t0) / 1000);
+      return res.response.text();
+    } catch (e) {
+      this.metrics.recordAi(feature, GEMINI_MODEL, 0, 0, (Date.now() - t0) / 1000, 'error');
+      throw e;
+    }
   }
 
   /** Whether an API key is configured (used to fail AI endpoints gracefully). */
@@ -33,14 +50,14 @@ export class GeminiService {
    * output). One repair retry on invalid output, then throws.
    */
   private async generateValidated<T>(prompt: string, schema: z.ZodType<T>, label = 'output'): Promise<T> {
-    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-    const firstText = (await model.generateContent(prompt)).response.text();
+    const model = this.genAI.getGenerativeModel({ model: GEMINI_MODEL });
+    const firstText = await this.trackedGenerate(model, prompt, label);
     const first = parseWithSchema(firstText, schema);
     if (first.ok) return first.data as T;
 
     this.logger.warn(`Invalid ${label} from model, attempting one repair: ${first.error}`);
     const repairPrompt = `Sửa lại JSON sau cho ĐÚNG định dạng yêu cầu. Lỗi: ${first.error}\nChỉ trả về JSON hợp lệ, không markdown.\n\n${firstText}`;
-    const secondText = (await model.generateContent(repairPrompt)).response.text();
+    const secondText = await this.trackedGenerate(model, repairPrompt, `${label}:repair`);
     const second = parseWithSchema(secondText, schema);
     if (second.ok) return second.data as T;
     throw new Error(`Could not obtain valid ${label}: ${second.error}`);

@@ -49,6 +49,26 @@
       "targets": [
         { "expr": "sum(worker_embeddings_generated_total) by (source)", "legendFormat": "{{source}}" }
       ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "AI — estimated cost (USD/5m) by feature",
+      "datasource": { "type": "prometheus", "uid": "" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "sum(increase(ai_cost_usd_total[5m])) by (feature)", "legendFormat": "{{feature}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "AI — tokens (per 5m) by kind",
+      "datasource": { "type": "prometheus", "uid": "" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "expr": "sum(increase(ai_tokens_total[5m])) by (kind)", "legendFormat": "{{kind}}" }
+      ]
     }
   ]
 }

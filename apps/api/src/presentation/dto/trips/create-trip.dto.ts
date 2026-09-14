@@ -17,4 +17,8 @@ export class CreateTripDto {
   @IsOptional()
   @IsNumber()
   budget?: number;
+
+  @IsOptional()
+  @IsString()
+  currency?: string;
 }

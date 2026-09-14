@@ -12,9 +12,10 @@ export interface DayForecast {
   maxRainProb: number;
   rainyHours: number[]; // hours (0-23) with rain probability >= 60
   hourly: HourlyForecast[];
-  // Data-freshness metadata (P0).
+  // Data-freshness metadata (P0 + R5).
   source: string;
   fetchedAt: string;
+  expiresAt?: string;
   status: 'live' | 'cached' | 'estimated' | 'unknown';
 }
 
@@ -71,6 +72,7 @@ export class WeatherService {
         hourly,
         source: 'open-meteo',
         fetchedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 1800_000).toISOString(),
         status: 'live',
       };
     } catch (e) {

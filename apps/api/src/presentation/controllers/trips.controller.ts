@@ -16,6 +16,8 @@ import { ItineraryVersionsUseCase } from '../../application/use-cases/trips/itin
 import { ShareTripUseCase } from '../../application/use-cases/trips/share-trip.use-case';
 import { SetTripCitiesUseCase } from '../../application/use-cases/trips/set-cities.use-case';
 import { ProposalsUseCase } from '../../application/use-cases/trips/proposals.use-case';
+import { CurrencyService } from '../../infrastructure/external/currency/currency.service';
+import { Query } from '@nestjs/common';
 
 @ApiTags('Trips')
 @ApiBearerAuth()
@@ -34,7 +36,17 @@ export class TripsController {
     private shareTripUseCase: ShareTripUseCase,
     private setCitiesUseCase: SetTripCitiesUseCase,
     private proposalsUseCase: ProposalsUseCase,
+    private currency: CurrencyService,
   ) {}
+
+  @ApiOperation({ summary: 'Convert a trip budget to another currency (with freshness metadata)' })
+  @Get(':id/budget/convert')
+  async convertBudget(@CurrentUser('id') userId: string, @Param('id') tripId: string, @Query('to') to = 'USD') {
+    const trip: any = await this.getTripUseCase.execute(tripId, userId);
+    if (!trip.budget) return { budget: 0, currency: trip.currency || 'VND' };
+    const conv = await this.currency.convert(trip.budget, trip.currency || 'VND', to);
+    return { budget: trip.budget, currency: trip.currency || 'VND', to, ...conv };
+  }
 
   @ApiOperation({ summary: 'Propose an itinerary change (awaits approval)' })
   @Post(':id/proposals')

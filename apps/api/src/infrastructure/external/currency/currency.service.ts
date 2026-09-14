@@ -20,9 +20,10 @@ export class CurrencyService {
         amount,
         rate,
         converted: Math.round(amount * rate * 100) / 100,
-        // Data-freshness metadata (P0): label the source and recency.
+        // Data-freshness metadata (P0 + R5): source, recency and expiry.
         source: 'open.er-api.com',
         fetchedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
         status: 'live' as const,
       };
     } catch (e) {

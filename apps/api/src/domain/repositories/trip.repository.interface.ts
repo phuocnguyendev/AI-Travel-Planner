@@ -9,6 +9,7 @@ export interface ICreateTripData {
   startDate: Date;
   endDate: Date;
   budget?: number;
+  currency?: string;
 }
 
 export interface IUpdateTripData {

@@ -132,8 +132,26 @@ model Trip {
   itineraries Itinerary[]
   versions    ItineraryVersion[]
   cities      TripCity[]
+  proposals   ItineraryProposal[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+}
+
+// Adaptive re-planning (F8): a proposed itinerary change awaiting user approval.
+// Default flow is PROPOSE → APPROVE → APPLY → new version (never silent).
+model ItineraryProposal {
+  id        String   @id @default(cuid())
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  status    String   @default("pending") // pending | approved | rejected
+  reason    String?
+  createdBy String   @default("assistant") // weather | assistant | agent | repair | user
+  diff      Json     // { before: days[], after: days[] }
+  impact    Json? // { timeDeltaMin?, costDelta?, walkingDeltaKm?, note? }
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+
+  @@index([tripId, status])
 }
 
 // Multi-city foundation (F4): a trip can span several cities in order.

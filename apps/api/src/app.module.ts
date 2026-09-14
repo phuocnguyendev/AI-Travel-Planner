@@ -62,6 +62,7 @@ import { SaveItineraryUseCase } from './application/use-cases/trips/save-itinera
 import { ItineraryVersionsUseCase } from './application/use-cases/trips/itinerary-versions.use-case';
 import { ShareTripUseCase, GetSharedTripUseCase } from './application/use-cases/trips/share-trip.use-case';
 import { SetTripCitiesUseCase } from './application/use-cases/trips/set-cities.use-case';
+import { ProposalsUseCase } from './application/use-cases/trips/proposals.use-case';
 
 // Use Cases — Destinations
 import { GetDestinationsUseCase } from './application/use-cases/destinations/get-destinations.use-case';
@@ -236,6 +237,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     ShareTripUseCase,
     GetSharedTripUseCase,
     SetTripCitiesUseCase,
+    ProposalsUseCase,
 
     // Use Cases — Destinations
     GetDestinationsUseCase,

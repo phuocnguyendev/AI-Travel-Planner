@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export function useRegenerateDay() {
@@ -76,6 +76,33 @@ export function useRestoreVersion(tripId: string) {
 export function useShareTrip(tripId: string) {
   return useMutation({
     mutationFn: () => api.post(`/trips/${tripId}/share`).then((r) => r.data),
+  });
+}
+
+export function useCreateProposal(tripId: string) {
+  return useMutation({
+    mutationFn: (data: { after: any[]; reason?: string; createdBy?: string }) =>
+      api.post(`/trips/${tripId}/proposals`, data).then((r) => r.data),
+  });
+}
+
+export function useProposals(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['trips', tripId, 'proposals'],
+    queryFn: () => api.get(`/trips/${tripId}/proposals`).then((r) => r.data),
+    enabled: !!tripId && enabled,
+  });
+}
+
+export function useDecideProposal(tripId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pid, decision }: { pid: string; decision: 'approve' | 'reject' }) =>
+      api.post(`/trips/${tripId}/proposals/${pid}/${decision}`).then((r) => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['trips', tripId, 'proposals'] });
+      qc.invalidateQueries({ queryKey: ['trips', tripId] });
+    },
   });
 }
 

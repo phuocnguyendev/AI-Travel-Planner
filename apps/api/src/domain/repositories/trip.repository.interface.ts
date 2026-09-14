@@ -33,4 +33,8 @@ export interface ITripRepository {
   setShareId(tripId: string, shareId: string): Promise<any>;
   findByShareId(shareId: string): Promise<any | null>;
   setCities(tripId: string, cities: any[]): Promise<any[]>;
+  createProposal(tripId: string, data: { reason?: string; createdBy?: string; diff: any; impact?: any }): Promise<any>;
+  getProposals(tripId: string, status?: string): Promise<any[]>;
+  getProposal(tripId: string, id: string): Promise<any | null>;
+  decideProposal(id: string, status: string): Promise<any>;
 }

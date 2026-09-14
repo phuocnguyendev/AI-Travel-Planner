@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useTrip } from '@/hooks/useTrips';
+import { useProposals, useDecideProposal } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -70,6 +71,8 @@ type TabType = 'timeline' | 'map' | 'both';
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: trip, isLoading } = useTrip(id);
+  const { data: proposals } = useProposals(id);
+  const decide = useDecideProposal(id);
   const [activeDay, setActiveDay] = useState(0);
   const [view, setView] = useState<TabType>('both');
 
@@ -129,6 +132,29 @@ export default function TripDetailPage() {
           🤖 AI Planner
         </Link>
       </div>
+
+      {/* Pending change proposals (F8: propose → approve → apply → version) */}
+      {(proposals || []).filter((p: any) => p.status === 'pending').length > 0 && (
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex-shrink-0 space-y-2">
+          {(proposals || []).filter((p: any) => p.status === 'pending').map((p: any) => (
+            <div key={p.id} className="flex items-center gap-3 flex-wrap">
+              <span className="text-sm text-amber-800">🔀 {p.reason || 'Đề xuất thay đổi'} <span className="text-amber-600 text-xs">({p.createdBy})</span></span>
+              {p.impact && (
+                <span className="text-xs text-amber-600">
+                  {p.impact.costDelta ? `${p.impact.costDelta > 0 ? '+' : ''}${Number(p.impact.costDelta).toLocaleString('vi-VN')}đ ` : ''}
+                  {p.impact.activityDelta ? `${p.impact.activityDelta > 0 ? '+' : ''}${p.impact.activityDelta} hoạt động` : ''}
+                </span>
+              )}
+              <div className="ml-auto flex gap-2">
+                <button onClick={() => decide.mutate({ pid: p.id, decision: 'approve' })} disabled={decide.isPending}
+                  className="px-3 py-1 rounded-full text-xs bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40">Áp dụng</button>
+                <button onClick={() => decide.mutate({ pid: p.id, decision: 'reject' })} disabled={decide.isPending}
+                  className="px-3 py-1 rounded-full text-xs bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">Giữ hiện tại</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Main content */}
       {!hasItinerary ? (

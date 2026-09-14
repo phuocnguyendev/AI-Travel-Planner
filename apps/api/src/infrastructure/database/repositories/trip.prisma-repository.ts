@@ -127,6 +127,36 @@ export class TripPrismaRepository implements ITripRepository {
     return this.prisma.tripCity.findMany({ where: { tripId }, orderBy: { order: 'asc' } }) as any;
   }
 
+  async createProposal(tripId: string, data: { reason?: string; createdBy?: string; diff: any; impact?: any }) {
+    return this.prisma.itineraryProposal.create({
+      data: {
+        tripId,
+        reason: data.reason ?? null,
+        createdBy: data.createdBy ?? 'assistant',
+        diff: data.diff,
+        impact: data.impact ?? null,
+      },
+    }) as any;
+  }
+
+  async getProposals(tripId: string, status?: string) {
+    return this.prisma.itineraryProposal.findMany({
+      where: { tripId, ...(status ? { status } : {}) },
+      orderBy: { createdAt: 'desc' },
+    }) as any;
+  }
+
+  async getProposal(tripId: string, id: string) {
+    return this.prisma.itineraryProposal.findFirst({ where: { id, tripId } }) as any;
+  }
+
+  async decideProposal(id: string, status: string) {
+    return this.prisma.itineraryProposal.update({
+      where: { id },
+      data: { status, decidedAt: new Date() },
+    }) as any;
+  }
+
   async findByShareId(shareId: string) {
     return this.prisma.trip.findUnique({
       where: { shareId },

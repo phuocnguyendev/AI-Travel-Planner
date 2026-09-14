@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip, useScoreItinerary } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip, useScoreItinerary, useCreateProposal } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -57,6 +57,7 @@ export default function PlanPage() {
   const validateItinerary = useValidateItinerary();
   const planTrip = usePlanTrip();
   const scoreItinerary = useScoreItinerary();
+  const createProposal = useCreateProposal(id);
   const [score, setScore] = useState<any>(null);
   const [constraintText, setConstraintText] = useState('');
   const [constraints, setConstraints] = useState<any>(null);
@@ -237,6 +238,16 @@ export default function PlanPage() {
     setActiveDay(0);
   };
 
+  const handleProposeChanges = async () => {
+    if (!days.length) return;
+    setBusy('propose');
+    try {
+      await createProposal.mutateAsync({ after: days, reason: 'Đề xuất chỉnh sửa lịch trình', createdBy: 'user' });
+      setSaveMsg('📤 Đã gửi đề xuất — duyệt ở trang chi tiết chuyến đi');
+      setTimeout(() => setSaveMsg(''), 4000);
+    } finally { setBusy(null); }
+  };
+
   const handleScore = async () => {
     if (!days.length) return;
     setBusy('score');
@@ -378,6 +389,10 @@ export default function PlanPage() {
                 <button onClick={() => setShowVersions((v) => !v)}
                   className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">
                   🕘 Phiên bản
+                </button>
+                <button onClick={handleProposeChanges} disabled={!!busy}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-amber-100 text-amber-700 hover:bg-amber-200 disabled:opacity-40">
+                  {busy === 'propose' ? '⟳' : '📤 Gửi đề xuất'}
                 </button>
                 {saveMsg && <span className="text-sm text-slate-500">{saveMsg}</span>}
               </div>

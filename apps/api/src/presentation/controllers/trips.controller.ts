@@ -15,6 +15,7 @@ import { SaveItineraryUseCase } from '../../application/use-cases/trips/save-iti
 import { ItineraryVersionsUseCase } from '../../application/use-cases/trips/itinerary-versions.use-case';
 import { ShareTripUseCase } from '../../application/use-cases/trips/share-trip.use-case';
 import { SetTripCitiesUseCase } from '../../application/use-cases/trips/set-cities.use-case';
+import { ProposalsUseCase } from '../../application/use-cases/trips/proposals.use-case';
 
 @ApiTags('Trips')
 @ApiBearerAuth()
@@ -32,7 +33,32 @@ export class TripsController {
     private versionsUseCase: ItineraryVersionsUseCase,
     private shareTripUseCase: ShareTripUseCase,
     private setCitiesUseCase: SetTripCitiesUseCase,
+    private proposalsUseCase: ProposalsUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'Propose an itinerary change (awaits approval)' })
+  @Post(':id/proposals')
+  createProposal(@CurrentUser('id') userId: string, @Param('id') tripId: string, @Body() dto: { after: any[]; reason?: string; createdBy?: string }) {
+    return this.proposalsUseCase.create(tripId, userId, dto);
+  }
+
+  @ApiOperation({ summary: 'List itinerary change proposals' })
+  @Get(':id/proposals')
+  listProposals(@CurrentUser('id') userId: string, @Param('id') tripId: string) {
+    return this.proposalsUseCase.list(tripId, userId);
+  }
+
+  @ApiOperation({ summary: 'Approve a proposal (apply + new version)' })
+  @Post(':id/proposals/:pid/approve')
+  approveProposal(@CurrentUser('id') userId: string, @Param('id') tripId: string, @Param('pid') pid: string) {
+    return this.proposalsUseCase.approve(tripId, userId, pid);
+  }
+
+  @ApiOperation({ summary: 'Reject a proposal' })
+  @Post(':id/proposals/:pid/reject')
+  rejectProposal(@CurrentUser('id') userId: string, @Param('id') tripId: string, @Param('pid') pid: string) {
+    return this.proposalsUseCase.reject(tripId, userId, pid);
+  }
 
   @ApiOperation({ summary: 'Set the cities of a multi-city trip (ordered)' })
   @Put(':id/cities')

@@ -2,6 +2,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { SchemaType } from '@google/generative-ai';
 import { GeminiService } from '../../../infrastructure/external/gemini/gemini.service';
 import { WeatherService } from '../../../infrastructure/external/weather/weather.service';
+import { CurrencyService } from '../../../infrastructure/external/currency/currency.service';
 import { HotelService } from '../../../infrastructure/recommendation/hotel.service';
 import { SearchDestinationsUseCase } from '../search/search-destinations.use-case';
 import { OptimizeDestinationRouteUseCase } from '../routes/optimize-destination-route.use-case';
@@ -21,6 +22,7 @@ export class RunAgentUseCase {
     private search: SearchDestinationsUseCase,
     private optimizeRoute: OptimizeDestinationRouteUseCase,
     private planBudget: PlanBudgetUseCase,
+    private currency: CurrencyService,
   ) {}
 
   private declarations() {
@@ -95,6 +97,19 @@ export class RunAgentUseCase {
           required: ['destination', 'days'],
         },
       },
+      {
+        name: 'currency_convert',
+        description: 'Quy đổi tiền tệ (ví dụ USD sang VND).',
+        parameters: {
+          type: SchemaType.OBJECT,
+          properties: {
+            amount: { type: SchemaType.NUMBER },
+            from: { type: SchemaType.STRING, description: 'Mã tiền tệ nguồn, mặc định USD' },
+            to: { type: SchemaType.STRING, description: 'Mã tiền tệ đích, mặc định VND' },
+          },
+          required: ['amount'],
+        },
+      },
     ];
   }
 
@@ -116,6 +131,7 @@ export class RunAgentUseCase {
       recommend_hotel: async (a: any) => this.hotels.recommend(a.slug),
       generate_itinerary: async (a: any) =>
         this.gemini.generateItinerary({ destination: a.destination, days: Number(a.days), budget: a.budget }),
+      currency_convert: async (a: any) => this.currency.convert(Number(a.amount), a.from || 'USD', a.to || 'VND'),
     } as Record<string, (args: any) => Promise<any>>;
   }
 

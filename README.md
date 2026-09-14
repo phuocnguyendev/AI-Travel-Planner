@@ -3,19 +3,28 @@
 Ung dung len lich trinh du lich Viet Nam voi AI.
 
 ## Tech Stack
-- **Frontend**: Next.js 15, TypeScript, Tailwind CSS, React Query, Zustand
-- **Backend**: NestJS, Prisma, PostgreSQL + pgvector
-- **Worker**: Go (cron jobs, crawling, embeddings)
-- **AI**: Claude (Anthropic)
+- **Frontend**: Next.js 15, TypeScript, Tailwind CSS, React Query, Zustand, Socket.IO
+- **Backend**: NestJS (Clean Architecture), Prisma, PostgreSQL + pgvector
+- **Search**: Elasticsearch 8 · **Messaging**: RabbitMQ · **Cache/Realtime**: Redis
+- **Worker**: Go (cron, crawling, embeddings, weather)
+- **AI**: Google Gemini 1.5 Flash + text-embedding-004 (tool-calling agent)
+- **Observability**: Prometheus + Grafana + Jaeger (OpenTelemetry)
+- **External (keyless)**: Open-Meteo (weather), open.er-api.com (currency)
+
+## Feature docs
+See `docs/`: elasticsearch, rabbitmq, realtime, observability, itinerary-budget,
+route-optimization, weather-assistant, ai-agent. Overview in `PROJECT_SUMMARY.txt`.
 
 ## Quick Start
 
 ### 1. Prerequisites
 - Node.js 20+, yarn, Go 1.21+, Docker
 
-### 2. Start Database
+### 2. Start infrastructure
 ```bash
-docker-compose up -d postgres redis
+docker-compose up -d postgres redis rabbitmq elasticsearch
+# optional: docker-compose --profile tools up -d kibana
+# optional: docker-compose --profile observability up -d prometheus grafana jaeger
 ```
 
 ### 3. Setup API
@@ -69,8 +78,13 @@ go run main.go
 - `GET  /api/v1/destinations/seed` — Seed du lieu mau
 
 ## Phases
-- [x] Phase 1: Auth + User + Destination
-- [ ] Phase 2: Trip Planner + AI Planner
-- [ ] Phase 3: Map + Timeline
-- [ ] Phase 4: Go Worker + Queue
+- [x] Core: Auth · Users · Destinations · Trips · AI Planner · Map + Timeline · Go Worker
+- [x] Phase 1: Elasticsearch full-text search
+- [x] Phase 2: RabbitMQ event pipeline
+- [x] Phase 3: Real-time (SSE chat + WebSocket notifications)
+- [x] Phase 4: Observability (Prometheus + Grafana + Jaeger)
+- [x] Phase 5: Itinerary intelligence + Budget planner
+- [x] Phase 6: Smart route optimization
+- [x] Phase 7: Weather worker + Trip assistant
+- [x] Phase 8: AI Travel Agent (tool-calling) + Hotel recommendation
 - [ ] Phase 5: Recommendation

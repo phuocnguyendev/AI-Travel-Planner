@@ -52,7 +52,11 @@ curl -X POST http://localhost:3001/api/v1/ai/agent -H 'Content-Type: application
 curl http://localhost:3001/api/v1/recommendations/hotels/da-lat
 ```
 
+## Tools hiện có
+7 tool: `search_destinations`, `get_weather`, `optimize_route`, `plan_budget`,
+`recommend_hotel`, `generate_itinerary`, `currency_convert` (open.er-api.com, keyless).
+
 ## Mở rộng
-- Thêm tool `currency_convert` (exchangerate.host), `search_flights`/`search_hotels` (mock hoặc provider có key).
+- `search_flights`/`search_hotels` (mock hoặc provider có key — vd makcorps cho giá phòng).
 - Cho agent **ghi kế hoạch vào trip** (tool `save_itinerary` có kiểm tra ownership).
 - Streaming trace real-time qua WebSocket (Phase 3) để xem agent chạy từng bước.

@@ -10,6 +10,7 @@ const TOOL_LABELS: Record<string, string> = {
   plan_budget: '💰 Chia ngân sách',
   recommend_hotel: '🏨 Gợi ý khách sạn',
   generate_itinerary: '🗓️ Tạo lịch trình',
+  currency_convert: '💱 Quy đổi tiền tệ',
 };
 
 const EXAMPLES = [

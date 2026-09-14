@@ -95,10 +95,31 @@ model Trip {
   budget      Float?
   status      String      @default("draft") // draft | planned | completed
   shareId     String?     @unique // public read-only share link
+  currency    String      @default("VND")
   itineraries Itinerary[]
   versions    ItineraryVersion[]
+  cities      TripCity[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+}
+
+// Multi-city foundation (F4): a trip can span several cities in order.
+// Backward-compatible — single-city trips simply have zero or one TripCity.
+model TripCity {
+  id         String    @id @default(cuid())
+  tripId     String
+  trip       Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  name       String
+  slug       String?
+  order      Int       @default(0)
+  nights     Int?
+  arriveDate DateTime?
+  departDate DateTime?
+  lat        Float?
+  lng        Float?
+  createdAt  DateTime  @default(now())
+
+  @@index([tripId])
 }
 
 model ItineraryVersion {
@@ -119,6 +140,7 @@ model Itinerary {
   trip      Trip     @relation(fields: [tripId], references: [id])
   day       Int
   date      DateTime
+  cityId    String?  // links a day to a TripCity (multi-city); null = legacy single-city
   items     Json     // Array of { placeId, time, duration, notes }
   aiGenerated Boolean @default(false)
   createdAt DateTime @default(now())

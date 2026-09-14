@@ -96,6 +96,18 @@ export default function TripDetailPage() {
             {start.toLocaleDateString('vi-VN')} — {end.toLocaleDateString('vi-VN')} · {days} ngày
             {trip.budget ? ` · ${trip.budget.toLocaleString('vi-VN')}đ` : ''}
           </p>
+          {(trip.cities?.length ?? 0) > 0 && (
+            <div className="flex items-center gap-1 mt-1 text-xs text-slate-500 flex-wrap">
+              {(trip.cities ?? []).map((c: any, i: number) => (
+                <span key={c.id} className="flex items-center gap-1">
+                  {i > 0 && <span className="text-slate-300">→</span>}
+                  <span className="bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">
+                    {c.name}{c.nights ? ` · ${c.nights} đêm` : ''}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* View toggles */}

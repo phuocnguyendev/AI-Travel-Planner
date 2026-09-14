@@ -26,6 +26,7 @@ export class TripPrismaRepository implements ITripRepository {
       where: { id },
       include: {
         itineraries: { orderBy: { day: 'asc' } },
+        cities: { orderBy: { order: 'asc' } },
         user: { select: { id: true, name: true, email: true } },
       },
     }) as any;
@@ -104,6 +105,26 @@ export class TripPrismaRepository implements ITripRepository {
 
   async setShareId(tripId: string, shareId: string) {
     return this.prisma.trip.update({ where: { id: tripId }, data: { shareId } }) as any;
+  }
+
+  async setCities(tripId: string, cities: any[]) {
+    await this.prisma.tripCity.deleteMany({ where: { tripId } });
+    if (cities.length) {
+      await this.prisma.tripCity.createMany({
+        data: cities.map((c, i) => ({
+          tripId,
+          name: c.name,
+          slug: c.slug ?? null,
+          order: c.order ?? i,
+          nights: c.nights ?? null,
+          arriveDate: c.arriveDate ? new Date(c.arriveDate) : null,
+          departDate: c.departDate ? new Date(c.departDate) : null,
+          lat: c.lat ?? null,
+          lng: c.lng ?? null,
+        })),
+      });
+    }
+    return this.prisma.tripCity.findMany({ where: { tripId }, orderBy: { order: 'asc' } }) as any;
   }
 
   async findByShareId(shareId: string) {

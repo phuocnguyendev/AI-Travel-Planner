@@ -32,4 +32,5 @@ export interface ITripRepository {
   getVersion(tripId: string, versionId: string): Promise<any | null>;
   setShareId(tripId: string, shareId: string): Promise<any>;
   findByShareId(shareId: string): Promise<any | null>;
+  setCities(tripId: string, cities: any[]): Promise<any[]>;
 }

@@ -29,6 +29,7 @@ export interface Trip {
   budget?: number;
   status: string;
   itineraries: any[];
+  cities?: any[];
   createdAt: string;
 }
 

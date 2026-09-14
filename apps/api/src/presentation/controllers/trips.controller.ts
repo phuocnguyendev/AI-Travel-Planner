@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, UseGuards, Inject } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CreateTripUseCase } from '../../application/use-cases/trips/create-trip.use-case';
 import { GetTripsUseCase } from '../../application/use-cases/trips/get-trips.use-case';
@@ -14,6 +14,7 @@ import { SaveItineraryDto } from '../dto/trips/save-itinerary.dto';
 import { SaveItineraryUseCase } from '../../application/use-cases/trips/save-itinerary.use-case';
 import { ItineraryVersionsUseCase } from '../../application/use-cases/trips/itinerary-versions.use-case';
 import { ShareTripUseCase } from '../../application/use-cases/trips/share-trip.use-case';
+import { SetTripCitiesUseCase } from '../../application/use-cases/trips/set-cities.use-case';
 
 @ApiTags('Trips')
 @ApiBearerAuth()
@@ -30,7 +31,14 @@ export class TripsController {
     private saveItineraryUseCase: SaveItineraryUseCase,
     private versionsUseCase: ItineraryVersionsUseCase,
     private shareTripUseCase: ShareTripUseCase,
+    private setCitiesUseCase: SetTripCitiesUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'Set the cities of a multi-city trip (ordered)' })
+  @Put(':id/cities')
+  setCities(@CurrentUser('id') userId: string, @Param('id') tripId: string, @Body('cities') cities: any[]) {
+    return this.setCitiesUseCase.execute(tripId, userId, cities);
+  }
 
   @ApiOperation({ summary: 'Create a new trip' })
   @Post()

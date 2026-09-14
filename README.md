@@ -11,6 +11,20 @@ Ung dung len lich trinh du lich Viet Nam voi AI.
 - **Observability**: Prometheus + Grafana + Jaeger (OpenTelemetry)
 - **External (keyless)**: Open-Meteo (weather), open.er-api.com (currency)
 
+## Run everything with Docker
+
+```bash
+export GOOGLE_API_KEY=your-key
+# infra + app images (api + web build from the repo root via yarn workspace)
+docker-compose up -d postgres redis rabbitmq elasticsearch
+docker-compose --profile apps up -d --build api web
+# seed
+curl http://localhost:3001/api/v1/destinations/seed
+```
+API is at :3001, web at :3000. `apps/api/Dockerfile` runs `prisma migrate deploy`
+on start; `apps/web` uses Next standalone output. Optional stacks:
+`--profile worker`, `--profile tools` (Kibana), `--profile observability`.
+
 ## Feature docs
 See `docs/`: elasticsearch, rabbitmq, realtime, observability, itinerary-budget,
 route-optimization, weather-assistant, ai-agent. Overview in `PROJECT_SUMMARY.txt`.

@@ -124,6 +124,45 @@ services:
     profiles:
       - worker
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: travel_api
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+      - elasticsearch
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/travel_planner?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      ELASTICSEARCH_NODE: http://elasticsearch:9200
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379
+      FRONTEND_URL: http://localhost:3000
+      PORT: "3001"
+    ports:
+      - "3001:3001"
+    profiles:
+      - apps
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+    container_name: travel_web
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    profiles:
+      - apps
+
 volumes:
   postgres_data:
   es_data:

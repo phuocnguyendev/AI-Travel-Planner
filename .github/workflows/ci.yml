@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    name: API (NestJS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+      - run: yarn install --frozen-lockfile --network-timeout 600000
+      - name: Prisma generate
+        working-directory: apps/api
+        run: yarn prisma generate
+      - name: Build
+        working-directory: apps/api
+        run: yarn build
+      - name: Test
+        working-directory: apps/api
+        run: yarn test --ci
+
+  web:
+    name: Web (Next.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+      - run: yarn install --frozen-lockfile --network-timeout 600000
+      - name: Type-check
+        working-directory: apps/web
+        run: yarn tsc --noEmit
+      - name: Build
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+        run: yarn build
+
+  worker:
+    name: Worker (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache-dependency-path: apps/worker/go.sum
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...

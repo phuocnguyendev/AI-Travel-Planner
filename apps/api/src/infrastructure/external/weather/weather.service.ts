@@ -12,6 +12,10 @@ export interface DayForecast {
   maxRainProb: number;
   rainyHours: number[]; // hours (0-23) with rain probability >= 60
   hourly: HourlyForecast[];
+  // Data-freshness metadata (P0).
+  source: string;
+  fetchedAt: string;
+  status: 'live' | 'cached' | 'estimated' | 'unknown';
 }
 
 /**
@@ -61,7 +65,14 @@ export class WeatherService {
       const maxRainProb = hourly.reduce((m, h) => Math.max(m, h.rainProb), 0);
       const rainyHours = hourly.filter((h) => h.rainProb >= 60).map((h) => h.hour);
 
-      return { maxRainProb, rainyHours: [...new Set(rainyHours)], hourly };
+      return {
+        maxRainProb,
+        rainyHours: [...new Set(rainyHours)],
+        hourly,
+        source: 'open-meteo',
+        fetchedAt: new Date().toISOString(),
+        status: 'live',
+      };
     } catch (e) {
       this.logger.warn(`Weather fetch failed: ${(e as Error).message}`);
       return null;

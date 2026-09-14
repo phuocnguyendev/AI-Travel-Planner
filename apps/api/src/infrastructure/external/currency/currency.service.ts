@@ -20,10 +20,14 @@ export class CurrencyService {
         amount,
         rate,
         converted: Math.round(amount * rate * 100) / 100,
+        // Data-freshness metadata (P0): label the source and recency.
+        source: 'open.er-api.com',
+        fetchedAt: new Date().toISOString(),
+        status: 'live' as const,
       };
     } catch (e) {
       this.logger.warn(`Currency convert failed: ${(e as Error).message}`);
-      return { error: (e as Error).message };
+      return { error: (e as Error).message, status: 'unknown' as const };
     }
   }
 }

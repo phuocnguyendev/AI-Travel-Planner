@@ -36,7 +36,7 @@ export class HotelService {
     const hotels = places.filter((p: any) => p.type === 'hotel' && p.lat && p.lng);
     const pois = places.filter((p: any) => p.type !== 'hotel' && p.lat && p.lng);
 
-    if (hotels.length === 0) return { slug, pois: pois.length, hotels: [] };
+    if (hotels.length === 0) return { slug, pois: pois.length, hotels: [], source: 'internal', status: 'estimated' as const, fetchedAt: new Date().toISOString() };
 
     const NEAR_KM = 3; // "close" threshold
     const CAR_KMH = 30;
@@ -65,6 +65,14 @@ export class HotelService {
     });
 
     scored.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
-    return { slug, pois: pois.length, hotels: scored.slice(0, limit) };
+    // Recommendations from stored data, not live availability — label as estimated.
+    return {
+      slug,
+      pois: pois.length,
+      hotels: scored.slice(0, limit),
+      source: 'internal',
+      status: 'estimated' as const,
+      fetchedAt: new Date().toISOString(),
+    };
   }
 }

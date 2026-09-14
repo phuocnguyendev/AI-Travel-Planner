@@ -71,24 +71,52 @@ AI Repair → Final Validation → User Itinerary
 | R2 | AI fallback | partial | never fail whole product on LLM outage | fallbacks per use-case | **P0** | Low | — |
 | R3 | Idempotency | none | idempotency keys for trips/versions/AI jobs | Redis + guard/interceptor | **P0** | Low | Redis |
 | R4 | AI cost/observability | none | tokens/cost/latency per provider/model/user/feature | metrics + span attrs | P1 | Low | Metrics |
-| R5 | Data freshness | none | `{source,fetchedAt,expiresAt,status}` envelope | wrapper type | P1 | Low | — |
+| R5a | Data freshness (minimum) | none | `{source,fetchedAt,status}` on external data | envelope type | **P0** | Low | — |
+| R5b | Data freshness (advanced) | none | TTL/expiry, confidence, revalidation | extend envelope | P1 | Low | R5a |
 | R6 | Prompt-injection hardening | minimal | treat external data as untrusted; tool permissioning | agent guardrails | **P0** | Med | agent |
 
 ---
 
 ## 4. P0 / P1 / P2 Roadmap
 
-**P0 — production spine (do first, in this order):**
-1. **R1 Structured AI output** (zod + safe-parse + one repair retry) — everything downstream depends on trustworthy JSON.
-2. **F1 Constraint Engine** (extract → `ConstraintModel`, hard vs soft).
-3. **F2 Validation Engine** (deterministic, structured violations).
-4. **F3 AI Repair** (targeted, validation-driven, full-regen last).
-5. **F4 Multi-city foundation** (BC-compatible model + migration).
-6. **R3 Idempotency** + **R2 AI fallback** + **R6 injection hardening**.
+> Reviewed & re-ordered. Data freshness split (minimum = P0, advanced = P1); multi-city = P0 foundation / P1 intelligence; transportation stays P1; scoring stays after validation.
 
-**P1 — product depth:** F5 transportation, F7 preferences, F8 adaptive re-plan (propose/approve), F9 explainability, F10 scoring, F11 currency-on-trip, R4 AI cost metrics, R5 freshness envelope, F6 availability/booking links.
+**🔴 P0 — Core Production (make the planning core trustworthy; in this order):**
+1. **R1 — Structured AI Output** (zod schema + safe-parse + one repair retry).
+2. **F1 — Constraint Engine** (extract → `ConstraintModel`, hard vs soft).
+3. **F2 — Validation Engine** (deterministic, structured violations).
+4. **Minimum Data Freshness** — every external data object carries `{source, fetchedAt, status}`; never present stale/estimated as live. (Advanced TTL/confidence = P1/R5.)
+5. **F3 — AI Repair** (reorder → reschedule → replace → densify → regen-day → regen-all last).
+6. **F4 — Multi-city Foundation** (BC-additive `TripCity` + `Itinerary.cityId?`; cross-city *intelligence*/optimization is P1).
+7. **R2 — AI Fallback** (LLM/provider down ≠ product down).
+8. **R3 — Idempotency** (no duplicate trips/versions/expensive AI jobs).
+9. **R6 — Prompt-Injection Hardening** (external data = untrusted; no tool auto-exec).
 
-**P2 — later:** F12 expense tracking, richer ML personalization, payment (only if required).
+**🟠 P1 — Product Intelligence:**
+10. **F5 — Transportation** (flight/train/bus modes, inter-city legs).
+11. **F7 — Travel Preferences** (persistent profile + feedback events).
+12. **F8 — Adaptive Re-planning** (event → propose → approve → apply → version).
+13. **F9 — Explainability** (user-safe reasons + tool timeline).
+14. **F10 — Itinerary Scoring** (deterministic; **after** validation).
+15. **F11 — Currency** (trip-level, rate timestamp, live vs estimated).
+16. **R4 — AI Cost / Metrics** (tokens/cost/latency per provider·model·user·feature).
+17. **R5 — Advanced Data Freshness** (TTL/expiry, confidence, revalidation).
+18. **F6 — Availability / Booking** (deep-links; "Recommended" ≠ "Currently available").
+
+**🟡 P2 — Expansion:**
+19. **F12 — Expense Tracking** (estimated vs actual).
+20. Advanced personalization (ML on preference/event data).
+21. Payment / booking transactions — **only if the business genuinely needs it**.
+
+### P0 scope discipline (guardrails)
+P0 = **making the planning core reliable**, not adding surface features. Keep OUT of P0:
+flight booking · restaurant reservation · calendar sync · expense tracking · loyalty · packing list · visa assistant.
+Chasing feature count instead of a trustworthy core is the failure mode to avoid.
+
+### Non-negotiable principles (every step)
+- **External provider unavailable ≠ whole system fails.** Search, recommendations, routing and saved itineraries must keep working when any external/LLM dependency is down.
+- **No breaking backward compatibility.** Additive migrations, keep existing API/AI-response contracts, feature-flag risky paths.
+- **Do not rewrite working features** for architectural purity — extend, reuse, wrap.
 
 ---
 
@@ -216,21 +244,26 @@ S≈hours, M≈1–2 days, L≈3–5 days (single engineer, incl. tests).
 
 ## 14. Recommended Implementation Order
 
-1. **R1** structured AI output (foundation for trust).
-2. **F1** Constraint Engine (extract → model).
-3. **F2** Validation Engine (+ opening-hours enrichment for `Place`).
-4. **F10** Scoring (small, builds on F2 signals).
-5. **F3** Repair pipeline → wire `POST /ai/itinerary/plan` full pipeline.
-6. **R3** idempotency + **R2** fallbacks + **R6** injection hardening (harden the new hot paths).
-7. **F4** multi-city foundation (additive schema + planner + minimal UI).
-8. **F5** transportation, **F9** explainability + tool timeline (agent + pipeline share).
-9. **F8** adaptive re-plan (event → proposal → approve → version) + **F7** preferences.
-10. **F11** currency-on-trip, **R4** AI cost metrics, **R5** freshness envelope.
-11. **F6** availability/booking links, **F12** expense tracking.
+**P0 (must be stable before any P1/P2):**
+1. **R1** — Structured AI Output (foundation for trust).
+2. **F1** — Constraint Engine (extract → model).
+3. **F2** — Validation Engine (+ opening-hours enrichment for `Place`).
+4. **Minimum Data Freshness** — `{source, fetchedAt, status}` envelope on external data.
+5. **F3** — AI Repair → wire `POST /ai/itinerary/plan` full pipeline.
+6. **F4** — Multi-city Foundation (additive schema + planner + minimal UI).
+7. **R2** AI fallback + **R3** idempotency + **R6** injection hardening (harden the new hot paths).
 
-Each step: explain change → backend + unit tests → frontend → E2E/BC check → summary. P0 (steps 1–7) must be stable before P1/P2.
+**P1:**
+8. **F5** transportation + **F7** preferences.
+9. **F8** adaptive re-plan (event → proposal → approve → version) + **F9** explainability + **F10** scoring (after validation).
+10. **F11** currency-on-trip + **R4** AI cost metrics + **R5** advanced freshness.
+11. **F6** availability/booking links.
+
+**P2:** 12. **F12** expense tracking → advanced personalization → payment (only if the business needs it).
+
+Each step: explain change → backend + unit tests → frontend → E2E/BC check → summary. **P0 (steps 1–7) must be stable before P1/P2**, and no step may break backward compatibility or take the product down when an external/LLM dependency is unavailable.
 
 ---
 
 ### Suggested first increment (once approved)
-**R1 + F1 + F2 + F10** delivered together as the "validated planning core": zod-validated AI output, constraint extraction, deterministic validation with structured violations, and transparent scoring — all additive, no breaking changes, fully unit-testable, and immediately visible in the UI (validation panel + score card) without touching existing endpoints.
+**R1 + F1 + F2 (+ Minimum Data Freshness)** — the "validated planning core": zod-validated AI output, constraint extraction, and deterministic validation with structured violations, plus the freshness envelope on any external data used. All additive, no breaking changes, fully unit-testable, and immediately visible in the UI (validation panel) without touching existing endpoints. **F10 Scoring follows right after validation** as the first P1 quick win.

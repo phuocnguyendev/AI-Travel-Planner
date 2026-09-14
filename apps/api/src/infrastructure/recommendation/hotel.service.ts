@@ -1,5 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { IDestinationRepository, DESTINATION_REPOSITORY } from '../../domain/repositories/destination.repository.interface';
+import { RedisService } from '../cache/redis.service';
 
 interface Coord { lat: number; lng: number }
 
@@ -10,7 +11,10 @@ interface Coord { lat: number; lng: number }
  */
 @Injectable()
 export class HotelService {
-  constructor(@Inject(DESTINATION_REPOSITORY) private destRepo: IDestinationRepository) {}
+  constructor(
+    @Inject(DESTINATION_REPOSITORY) private destRepo: IDestinationRepository,
+    private redis: RedisService,
+  ) {}
 
   private haversineKm(a: Coord, b: Coord): number {
     const R = 6371;
@@ -24,6 +28,10 @@ export class HotelService {
   }
 
   async recommend(slug: string, limit = 3) {
+    return this.redis.getOrSet(`hotels:${slug}:${limit}`, 600, () => this.compute(slug, limit));
+  }
+
+  private async compute(slug: string, limit: number) {
     const places = await this.destRepo.getPlacesBySlug(slug);
     const hotels = places.filter((p: any) => p.type === 'hotel' && p.lat && p.lng);
     const pois = places.filter((p: any) => p.type !== 'hotel' && p.lat && p.lng);

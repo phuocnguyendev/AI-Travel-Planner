@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { RedisService } from '../../cache/redis.service';
 
 export interface HourlyForecast {
   time: string;
@@ -21,7 +22,14 @@ export interface DayForecast {
 export class WeatherService {
   private readonly logger = new Logger(WeatherService.name);
 
+  constructor(private redis: RedisService) {}
+
   async getForecast(lat: number, lng: number, date?: string): Promise<DayForecast | null> {
+    const key = `weather:${lat.toFixed(2)}:${lng.toFixed(2)}:${date || 'today'}`;
+    return this.redis.getOrSet(key, 1800, () => this.fetchForecast(lat, lng, date));
+  }
+
+  private async fetchForecast(lat: number, lng: number, date?: string): Promise<DayForecast | null> {
     try {
       const params = new URLSearchParams({
         latitude: String(lat),

@@ -2,6 +2,7 @@ import { Controller, Post, Body, UseGuards, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { AiRateLimitGuard } from '../guards/ai-rate-limit.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { GenerateItineraryUseCase } from '../../application/use-cases/ai/generate-itinerary.use-case';
 import { ChatUseCase } from '../../application/use-cases/ai/chat.use-case';
@@ -36,12 +37,14 @@ export class AiController {
   ) {}
 
   @ApiOperation({ summary: 'AI Travel Agent — tool-calling loop (search, weather, route, budget, hotel)' })
+  @UseGuards(AiRateLimitGuard)
   @Post('agent')
   agent(@Body() dto: AgentDto) {
     return this.runAgentUseCase.execute(dto.goal);
   }
 
   @ApiOperation({ summary: 'Generate AI itinerary' })
+  @UseGuards(AiRateLimitGuard)
   @Post('generate-itinerary')
   generateItinerary(@CurrentUser('id') userId: string, @Body() dto: GenerateItineraryDto) {
     return this.generateItineraryUseCase.execute(userId, dto);

@@ -24,6 +24,8 @@ import { NotificationConsumer } from './infrastructure/external/messaging/notifi
 import { RealtimeGateway } from './infrastructure/realtime/realtime.gateway';
 import { MetricsService } from './infrastructure/observability/metrics.service';
 import { MetricsInterceptor } from './presentation/interceptors/metrics.interceptor';
+import { RedisService } from './infrastructure/cache/redis.service';
+import { AiRateLimitGuard } from './presentation/guards/ai-rate-limit.guard';
 
 // Infrastructure — Auth
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
@@ -159,6 +161,8 @@ import { SharedController } from './presentation/controllers/shared.controller';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
     MetricsService,
+    RedisService,
+    AiRateLimitGuard,
 
     // Infrastructure — Database
     PrismaService,

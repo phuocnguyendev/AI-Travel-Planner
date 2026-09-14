@@ -97,6 +97,13 @@ export function useValidateItinerary() {
   });
 }
 
+export function useScoreItinerary() {
+  return useMutation({
+    mutationFn: (data: { days: any[]; constraints?: any; travelers?: number }) =>
+      api.post('/ai/itinerary/score', data).then((r) => r.data),
+  });
+}
+
 export function usePlanTrip() {
   return useMutation({
     mutationFn: (data: {

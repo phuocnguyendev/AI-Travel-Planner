@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip, useScoreItinerary } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -16,6 +16,15 @@ const DEST_COORDS: Record<string, { lat: number; lng: number }> = {
   'sa pa': { lat: 22.34, lng: 103.84 }, 'ha giang': { lat: 22.82, lng: 104.98 },
 };
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
+
+const DIM_LABELS: Record<string, string> = {
+  constraintSatisfaction: 'Ràng buộc',
+  budget: 'Ngân sách',
+  routeEfficiency: 'Lộ trình',
+  preferenceMatch: 'Sở thích',
+  activityDensity: 'Mật độ',
+  weatherCompatibility: 'Thời tiết',
+};
 
 const INTERESTS = ['Ẩm thực', 'Văn hóa', 'Thiên nhiên', 'Mua sắm', 'Chụp ảnh', 'Phiêu lưu', 'Nghỉ dưỡng', 'Lịch sử'];
 const STYLES = ['Tiết kiệm', 'Cân bằng', 'Thoải mái', 'Sang trọng'];
@@ -47,6 +56,8 @@ export default function PlanPage() {
   const extractConstraints = useExtractConstraints();
   const validateItinerary = useValidateItinerary();
   const planTrip = usePlanTrip();
+  const scoreItinerary = useScoreItinerary();
+  const [score, setScore] = useState<any>(null);
   const [constraintText, setConstraintText] = useState('');
   const [constraints, setConstraints] = useState<any>(null);
   const [validation, setValidation] = useState<any>(null);
@@ -222,7 +233,20 @@ export default function PlanPage() {
     setDays(res.days || []);
     setConstraints(res.constraints || null);
     setValidation(res.validation || null);
+    setScore(res.score || null);
     setActiveDay(0);
+  };
+
+  const handleScore = async () => {
+    if (!days.length) return;
+    setBusy('score');
+    try {
+      const merged = { ...(constraints || {}) };
+      if (trip?.budget && !merged.budget) merged.budget = { currency: 'VND', max: trip.budget };
+      const res = await scoreItinerary.mutateAsync({ days, constraints: merged, travelers: constraints?.travelers || groupSize });
+      setScore(res);
+      setValidation(res.validation);
+    } finally { setBusy(null); }
   };
 
   const handleExtractConstraints = async () => {
@@ -471,11 +495,17 @@ export default function PlanPage() {
             {/* Constraint + Validation (deterministic) */}
             <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold text-slate-700 text-sm">🧪 Ràng buộc &amp; Kiểm định</span>
-                <button onClick={handleValidate} disabled={!!busy}
-                  className="px-3 py-1 rounded-full text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 disabled:opacity-40">
-                  {busy === 'validate' ? '⟳' : 'Kiểm định lịch trình'}
-                </button>
+                <span className="font-semibold text-slate-700 text-sm">🧪 Ràng buộc · Kiểm định · Chấm điểm</span>
+                <div className="flex gap-2">
+                  <button onClick={handleValidate} disabled={!!busy}
+                    className="px-3 py-1 rounded-full text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 disabled:opacity-40">
+                    {busy === 'validate' ? '⟳' : 'Kiểm định'}
+                  </button>
+                  <button onClick={handleScore} disabled={!!busy}
+                    className="px-3 py-1 rounded-full text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200 disabled:opacity-40">
+                    {busy === 'score' ? '⟳' : 'Chấm điểm'}
+                  </button>
+                </div>
               </div>
               <div className="flex gap-2">
                 <input value={constraintText} onChange={(e) => setConstraintText(e.target.value)}
@@ -495,6 +525,25 @@ export default function PlanPage() {
                   {constraints.schedule?.earliestStartTime && <span className="bg-slate-100 px-2 py-0.5 rounded-full">⏰ từ {constraints.schedule.earliestStartTime}</span>}
                   {(constraints.avoid || []).map((a: string) => <span key={a} className="bg-red-50 text-red-600 px-2 py-0.5 rounded-full">🚫 {a}</span>)}
                   {(constraints.interests || []).map((i: string) => <span key={i} className="bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full">{i}</span>)}
+                </div>
+              )}
+
+              {score && (
+                <div className="mt-3 bg-slate-50 rounded-xl p-3">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="text-2xl font-bold text-emerald-600">{score.overall}</div>
+                    <div className="text-xs text-slate-500">điểm tổng · vì sao: {(score.explanation || []).join(' ')}</div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {Object.entries(score.dimensions || {}).map(([k, v]: any) => (
+                      <div key={k} className="text-xs">
+                        <div className="flex justify-between text-slate-500"><span>{DIM_LABELS[k] || k}</span><span>{v}</span></div>
+                        <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500" style={{ width: `${v}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

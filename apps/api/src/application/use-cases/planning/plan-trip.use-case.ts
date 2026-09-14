@@ -2,6 +2,7 @@ import { Injectable, Inject, BadRequestException, NotFoundException, ForbiddenEx
 import { GeminiService } from '../../../infrastructure/external/gemini/gemini.service';
 import { ItineraryValidationService } from '../../../infrastructure/planning/itinerary-validation.service';
 import { RepairService } from '../../../infrastructure/planning/repair.service';
+import { ScoringService } from '../../../infrastructure/planning/scoring.service';
 import { ITripRepository, TRIP_REPOSITORY } from '../../../domain/repositories/trip.repository.interface';
 import { ConstraintModel } from '../../../domain/planning/constraint.model';
 
@@ -32,6 +33,7 @@ export class PlanTripUseCase {
     private gemini: GeminiService,
     private validator: ItineraryValidationService,
     private repair: RepairService,
+    private scorer: ScoringService,
     @Inject(TRIP_REPOSITORY) private tripRepo: ITripRepository,
   ) {}
 
@@ -94,6 +96,7 @@ export class PlanTripUseCase {
       days,
       constraints,
       validation,
+      score: this.scorer.score(days, constraints, validation),
       repairAttempts: attempts,
     };
   }

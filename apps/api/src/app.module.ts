@@ -97,8 +97,10 @@ import { CurrencyService } from './infrastructure/external/currency/currency.ser
 import { ExtractConstraintsUseCase } from './application/use-cases/planning/extract-constraints.use-case';
 import { ValidateItineraryUseCase } from './application/use-cases/planning/validate-itinerary.use-case';
 import { PlanTripUseCase } from './application/use-cases/planning/plan-trip.use-case';
+import { ScoreItineraryUseCase } from './application/use-cases/planning/score-itinerary.use-case';
 import { ItineraryValidationService } from './infrastructure/planning/itinerary-validation.service';
 import { RepairService } from './infrastructure/planning/repair.service';
+import { ScoringService } from './infrastructure/planning/scoring.service';
 
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
@@ -255,9 +257,11 @@ import { SharedController } from './presentation/controllers/shared.controller';
     RunAgentUseCase,
     ItineraryValidationService,
     RepairService,
+    ScoringService,
     ExtractConstraintsUseCase,
     ValidateItineraryUseCase,
     PlanTripUseCase,
+    ScoreItineraryUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

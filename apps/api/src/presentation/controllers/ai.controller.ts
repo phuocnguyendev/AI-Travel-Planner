@@ -18,6 +18,7 @@ import { AgentDto } from '../dto/agent/agent.dto';
 import { ExtractConstraintsUseCase } from '../../application/use-cases/planning/extract-constraints.use-case';
 import { ValidateItineraryUseCase } from '../../application/use-cases/planning/validate-itinerary.use-case';
 import { PlanTripUseCase } from '../../application/use-cases/planning/plan-trip.use-case';
+import { ScoreItineraryUseCase } from '../../application/use-cases/planning/score-itinerary.use-case';
 import { ExtractConstraintsDto, ValidateItineraryDto, PlanTripDto } from '../dto/planning/planning.dto';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
@@ -42,6 +43,7 @@ export class AiController {
     private extractConstraintsUseCase: ExtractConstraintsUseCase,
     private validateItineraryUseCase: ValidateItineraryUseCase,
     private planTripUseCase: PlanTripUseCase,
+    private scoreItineraryUseCase: ScoreItineraryUseCase,
   ) {}
 
   @ApiOperation({ summary: 'Full planning pipeline: generate → validate → repair → validate' })
@@ -61,6 +63,12 @@ export class AiController {
   @Post('itinerary/validate')
   validateItinerary(@Body() dto: ValidateItineraryDto) {
     return this.validateItineraryUseCase.execute(dto.days, dto.constraints, dto.travelers);
+  }
+
+  @ApiOperation({ summary: 'Score an itinerary (deterministic) with explanations' })
+  @Post('itinerary/score')
+  scoreItinerary(@Body() dto: ValidateItineraryDto) {
+    return this.scoreItineraryUseCase.execute(dto.days, dto.constraints, dto.travelers);
   }
 
   @ApiOperation({ summary: 'AI Travel Agent — tool-calling loop (search, weather, route, budget, hotel)' })

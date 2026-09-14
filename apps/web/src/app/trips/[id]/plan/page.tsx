@@ -1,6 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useTrip } from '@/hooks/useTrips';
+import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
 import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
@@ -62,6 +63,21 @@ export default function PlanPage() {
   const [weatherRes, setWeatherRes] = useState<any>(null);
   const [saveMsg, setSaveMsg] = useState('');
   const [shareUrl, setShareUrl] = useState('');
+  const [collabMsg, setCollabMsg] = useState('');
+
+  // Real-time collaborative editing: sync days across the owner's sessions.
+  const applyingRemote = useRef(false);
+  const collab = useTripCollab(id, (remoteDays) => {
+    applyingRemote.current = true;
+    setDays(remoteDays);
+    setCollabMsg('🔄 Cập nhật từ phiên khác');
+    setTimeout(() => setCollabMsg(''), 2500);
+  });
+  useEffect(() => {
+    if (applyingRemote.current) { applyingRemote.current = false; return; }
+    if (days.length) collab.pushDays(days);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days]);
 
   const totalDays = days.length;
   const coords = DEST_COORDS[fold(destination)];
@@ -206,7 +222,13 @@ export default function PlanPage() {
               {trip?.budget && ` · ${fmt(trip.budget)}đ`}
             </p>
           </div>
-          <span className="ml-auto text-sm bg-violet-100 text-violet-600 px-3 py-1 rounded-full font-medium">🤖 AI Planner</span>
+          <div className="ml-auto flex items-center gap-2">
+            {collabMsg && <span className="text-xs text-sky-600">{collabMsg}</span>}
+            {collab.connected && collab.peers > 1 && (
+              <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full font-medium">🟢 {collab.peers} phiên</span>
+            )}
+            <span className="text-sm bg-violet-100 text-violet-600 px-3 py-1 rounded-full font-medium">🤖 AI Planner</span>
+          </div>
         </div>
       </div>
 

@@ -1,8 +1,19 @@
-import { Logger } from '@nestjs/common';
+import { Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import {
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  SubscribeMessage,
+  MessageBody,
+  ConnectedSocket,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { ITripRepository, TRIP_REPOSITORY } from '../../domain/repositories/trip.repository.interface';
+
+const tripRoom = (tripId: string) => `trip:${tripId}`;
 
 /**
  * Socket.IO gateway for real-time notifications. Clients authenticate with their
@@ -13,13 +24,17 @@ import { Server, Socket } from 'socket.io';
   namespace: '/realtime',
   cors: { origin: true, credentials: true },
 })
-export class RealtimeGateway implements OnGatewayConnection {
+export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(RealtimeGateway.name);
 
   @WebSocketServer()
   server: Server;
 
-  constructor(private jwt: JwtService, private config: ConfigService) {}
+  constructor(
+    private jwt: JwtService,
+    private config: ConfigService,
+    @Inject(TRIP_REPOSITORY) private tripRepo: ITripRepository,
+  ) {}
 
   handleConnection(client: Socket) {
     const token =
@@ -33,6 +48,45 @@ export class RealtimeGateway implements OnGatewayConnection {
       // Reject unauthenticated sockets.
       client.disconnect(true);
     }
+  }
+
+  handleDisconnect(client: Socket) {
+    // Notify any trip rooms this socket was collaborating in.
+    for (const room of client.rooms) {
+      if (room.startsWith('trip:')) {
+        client.to(room).emit('trip:peer-left', { userId: client.data.userId });
+      }
+    }
+  }
+
+  // ---- Collaborative trip editing -----------------------------------------
+
+  @SubscribeMessage('trip:join')
+  async onTripJoin(@ConnectedSocket() client: Socket, @MessageBody() body: { tripId: string }) {
+    const tripId = body?.tripId;
+    if (!tripId) return { ok: false };
+    // Only sessions that own the trip may join its collaboration room.
+    const trip: any = await this.tripRepo.findById(tripId);
+    if (!trip || trip.userId !== client.data.userId) return { ok: false, error: 'forbidden' };
+
+    client.join(tripRoom(tripId));
+    client.to(tripRoom(tripId)).emit('trip:peer-joined', { userId: client.data.userId });
+    const peers = this.server?.sockets?.adapter?.rooms?.get(tripRoom(tripId))?.size ?? 1;
+    return { ok: true, peers };
+  }
+
+  @SubscribeMessage('trip:leave')
+  onTripLeave(@ConnectedSocket() client: Socket, @MessageBody() body: { tripId: string }) {
+    if (!body?.tripId) return;
+    client.leave(tripRoom(body.tripId));
+    client.to(tripRoom(body.tripId)).emit('trip:peer-left', { userId: client.data.userId });
+  }
+
+  @SubscribeMessage('trip:edit')
+  onTripEdit(@ConnectedSocket() client: Socket, @MessageBody() body: { tripId: string; days: any[] }) {
+    if (!body?.tripId || !client.rooms.has(tripRoom(body.tripId))) return;
+    // Relay the new itinerary to the other collaborators in the room.
+    client.to(tripRoom(body.tripId)).emit('trip:days', { days: body.days, by: client.data.userId });
   }
 
   /** Push an event to a single user's room (all their connected devices/tabs). */

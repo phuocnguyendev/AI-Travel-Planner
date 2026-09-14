@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { z } from 'zod';
 import { parseWithSchema } from '../../common/json';
-import { ItinerarySchema } from '../../../domain/planning/itinerary.schema';
+import { ItinerarySchema, ItineraryDaySchema } from '../../../domain/planning/itinerary.schema';
 import { ConstraintModel, ConstraintModelSchema, EMPTY_CONSTRAINTS } from '../../../domain/planning/constraint.model';
 
 @Injectable()
@@ -37,6 +37,24 @@ export class GeminiService {
     const second = parseWithSchema(secondText, schema);
     if (second.ok) return second.data as T;
     throw new Error(`Could not obtain valid ${label}: ${second.error}`);
+  }
+
+  /** Targeted itinerary repair driven by deterministic validation violations (F3). */
+  async repairItinerary(days: any[], violations: { type: string; day?: number; message: string }[], constraints: ConstraintModel) {
+    const prompt = `Bạn là chuyên gia du lịch. Lịch trình dưới đây VI PHẠM một số ràng buộc. Hãy SỬA TỐI THIỂU để khắc phục (ưu tiên: đổi thứ tự → dời giờ → thay hoạt động → giảm mật độ). GIỮ cấu trúc JSON và tôn trọng ràng buộc.
+
+RÀNG BUỘC: ${JSON.stringify(constraints)}
+
+VI PHẠM CẦN SỬA:
+${violations.map((v) => `- ${v.day ? `Ngày ${v.day}: ` : ''}${v.message}`).join('\n')}
+
+LỊCH TRÌNH HIỆN TẠI:
+${JSON.stringify({ days }, null, 0)}
+
+Chỉ trả về JSON: { "days": [...] } (giữ nguyên cấu trúc item), không markdown.`;
+    const schema = z.object({ days: z.array(ItineraryDaySchema).min(1) });
+    const result = await this.generateValidated(prompt, schema, 'repaired itinerary');
+    return result.days;
   }
 
   /** Extract structured travel constraints from free text (F1). */

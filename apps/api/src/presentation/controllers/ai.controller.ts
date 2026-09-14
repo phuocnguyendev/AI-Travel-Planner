@@ -16,7 +16,8 @@ import { RunAgentUseCase } from '../../application/use-cases/agent/run-agent.use
 import { AgentDto } from '../dto/agent/agent.dto';
 import { ExtractConstraintsUseCase } from '../../application/use-cases/planning/extract-constraints.use-case';
 import { ValidateItineraryUseCase } from '../../application/use-cases/planning/validate-itinerary.use-case';
-import { ExtractConstraintsDto, ValidateItineraryDto } from '../dto/planning/planning.dto';
+import { PlanTripUseCase } from '../../application/use-cases/planning/plan-trip.use-case';
+import { ExtractConstraintsDto, ValidateItineraryDto, PlanTripDto } from '../dto/planning/planning.dto';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
 import { RegenerateDayDto, AdjustItineraryDto, PlanBudgetDto, CheckBudgetDto } from '../dto/itinerary/itinerary.dto';
@@ -39,7 +40,15 @@ export class AiController {
     private runAgentUseCase: RunAgentUseCase,
     private extractConstraintsUseCase: ExtractConstraintsUseCase,
     private validateItineraryUseCase: ValidateItineraryUseCase,
+    private planTripUseCase: PlanTripUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'Full planning pipeline: generate → validate → repair → validate' })
+  @UseGuards(AiRateLimitGuard)
+  @Post('itinerary/plan')
+  planTrip(@CurrentUser('id') userId: string, @Body() dto: PlanTripDto) {
+    return this.planTripUseCase.execute(userId, dto);
+  }
 
   @ApiOperation({ summary: 'Extract structured constraints from free text (Constraint Engine)' })
   @Post('constraints/extract')

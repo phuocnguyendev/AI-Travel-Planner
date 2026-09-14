@@ -93,7 +93,9 @@ import { CurrencyService } from './infrastructure/external/currency/currency.ser
 // Planning core (Constraint + Validation) — P0
 import { ExtractConstraintsUseCase } from './application/use-cases/planning/extract-constraints.use-case';
 import { ValidateItineraryUseCase } from './application/use-cases/planning/validate-itinerary.use-case';
+import { PlanTripUseCase } from './application/use-cases/planning/plan-trip.use-case';
 import { ItineraryValidationService } from './infrastructure/planning/itinerary-validation.service';
+import { RepairService } from './infrastructure/planning/repair.service';
 
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
@@ -246,8 +248,10 @@ import { SharedController } from './presentation/controllers/shared.controller';
     CurrencyService,
     RunAgentUseCase,
     ItineraryValidationService,
+    RepairService,
     ExtractConstraintsUseCase,
     ValidateItineraryUseCase,
+    PlanTripUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

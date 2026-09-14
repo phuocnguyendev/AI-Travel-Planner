@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -46,6 +46,7 @@ export default function PlanPage() {
   const shareTrip = useShareTrip(id);
   const extractConstraints = useExtractConstraints();
   const validateItinerary = useValidateItinerary();
+  const planTrip = usePlanTrip();
   const [constraintText, setConstraintText] = useState('');
   const [constraints, setConstraints] = useState<any>(null);
   const [validation, setValidation] = useState<any>(null);
@@ -206,6 +207,24 @@ export default function PlanPage() {
     } finally { setBusy(null); }
   };
 
+  const handlePlanPipeline = async () => {
+    if (!trip || !destination) return;
+    const res = await planTrip.mutateAsync({
+      destination,
+      startDate: trip.startDate.split('T')[0],
+      endDate: trip.endDate.split('T')[0],
+      budget: trip.budget ?? undefined,
+      groupSize, interests, travelStyle,
+      freeText: specialRequests || undefined,
+      tripId: id,
+    });
+    setResult(res);
+    setDays(res.days || []);
+    setConstraints(res.constraints || null);
+    setValidation(res.validation || null);
+    setActiveDay(0);
+  };
+
   const handleExtractConstraints = async () => {
     if (!constraintText.trim()) return;
     setBusy('constraints');
@@ -302,6 +321,10 @@ export default function PlanPage() {
                 <button onClick={handleGenerate} disabled={!destination || generate.isPending}
                   className="w-full bg-violet-600 text-white py-3.5 rounded-xl font-semibold hover:bg-violet-700 transition disabled:opacity-50 flex items-center justify-center gap-2">
                   {generate.isPending ? (<><span className="animate-spin">⟳</span> AI đang tạo lịch trình... (30-60 giây)</>) : ('✨ Tạo lịch trình với AI')}
+                </button>
+                <button onClick={handlePlanPipeline} disabled={!destination || planTrip.isPending}
+                  className="w-full border border-indigo-300 text-indigo-700 py-3 rounded-xl font-semibold hover:bg-indigo-50 transition disabled:opacity-50 flex items-center justify-center gap-2">
+                  {planTrip.isPending ? (<><span className="animate-spin">⟳</span> Đang lập kế hoạch &amp; kiểm định...</>) : ('🧠 Lập kế hoạch có kiểm định (tạo → validate → sửa)')}
                 </button>
               </div>
             </div>

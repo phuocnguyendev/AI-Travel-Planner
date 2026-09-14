@@ -96,3 +96,13 @@ export function useValidateItinerary() {
     mutationFn: (data) => api.post('/ai/itinerary/validate', data).then((r) => r.data),
   });
 }
+
+export function usePlanTrip() {
+  return useMutation({
+    mutationFn: (data: {
+      destination: string; startDate: string; endDate: string;
+      budget?: number; groupSize?: number; interests?: string[];
+      travelStyle?: string; freeText?: string; tripId?: string;
+    }) => api.post('/ai/itinerary/plan', data).then((r) => r.data),
+  });
+}

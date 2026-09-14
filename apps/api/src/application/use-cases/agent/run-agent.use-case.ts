@@ -3,6 +3,7 @@ import { SchemaType } from '@google/generative-ai';
 import { GeminiService } from '../../../infrastructure/external/gemini/gemini.service';
 import { WeatherService } from '../../../infrastructure/external/weather/weather.service';
 import { CurrencyService } from '../../../infrastructure/external/currency/currency.service';
+import { TransportService } from '../../../infrastructure/external/transport/transport.service';
 import { HotelService } from '../../../infrastructure/recommendation/hotel.service';
 import { SearchDestinationsUseCase } from '../search/search-destinations.use-case';
 import { OptimizeDestinationRouteUseCase } from '../routes/optimize-destination-route.use-case';
@@ -23,6 +24,7 @@ export class RunAgentUseCase {
     private optimizeRoute: OptimizeDestinationRouteUseCase,
     private planBudget: PlanBudgetUseCase,
     private currency: CurrencyService,
+    private transport: TransportService,
   ) {}
 
   private declarations() {
@@ -98,6 +100,20 @@ export class RunAgentUseCase {
         },
       },
       {
+        name: 'search_transport',
+        description: 'Ước tính phương án di chuyển (đi bộ/taxi/xe/bus/tàu/bay) giữa 2 toạ độ — giá ước tính, có link đặt vé.',
+        parameters: {
+          type: SchemaType.OBJECT,
+          properties: {
+            fromLat: { type: SchemaType.NUMBER },
+            fromLng: { type: SchemaType.NUMBER },
+            toLat: { type: SchemaType.NUMBER },
+            toLng: { type: SchemaType.NUMBER },
+          },
+          required: ['fromLat', 'fromLng', 'toLat', 'toLng'],
+        },
+      },
+      {
         name: 'currency_convert',
         description: 'Quy đổi tiền tệ (ví dụ USD sang VND).',
         parameters: {
@@ -132,6 +148,12 @@ export class RunAgentUseCase {
       generate_itinerary: async (a: any) =>
         this.gemini.generateItinerary({ destination: a.destination, days: Number(a.days), budget: a.budget }),
       currency_convert: async (a: any) => this.currency.convert(Number(a.amount), a.from || 'USD', a.to || 'VND'),
+      search_transport: async (a: any) => ({
+        options: this.transport.options(
+          { lat: Number(a.fromLat), lng: Number(a.fromLng) },
+          { lat: Number(a.toLat), lng: Number(a.toLng) },
+        ),
+      }),
     } as Record<string, (args: any) => Promise<any>>;
   }
 

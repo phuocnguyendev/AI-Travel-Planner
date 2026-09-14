@@ -93,6 +93,8 @@ import { WeatherService } from './infrastructure/external/weather/weather.servic
 import { RunAgentUseCase } from './application/use-cases/agent/run-agent.use-case';
 import { HotelService } from './infrastructure/recommendation/hotel.service';
 import { CurrencyService } from './infrastructure/external/currency/currency.service';
+import { TransportService } from './infrastructure/external/transport/transport.service';
+import { TransportController } from './presentation/controllers/transport.controller';
 
 // Planning core (Constraint + Validation) — P0
 import { ExtractConstraintsUseCase } from './application/use-cases/planning/extract-constraints.use-case';
@@ -172,6 +174,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     RoutesController,
     SharedController,
     PreferencesController,
+    TransportController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -259,6 +262,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     WeatherAdjustUseCase,
     HotelService,
     CurrencyService,
+    TransportService,
     RunAgentUseCase,
     ItineraryValidationService,
     RepairService,

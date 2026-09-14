@@ -131,6 +131,12 @@ export default function DestinationDetailPage() {
                         <span>· {h.avgDistanceKm} km TB</span>
                       </div>
                       <p className="text-slate-500 text-xs mt-1">{h.explanation}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded-full">Gợi ý · chưa xác minh phòng trống</span>
+                        {h.bookingUrl && (
+                          <a href={h.bookingUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-sky-600 hover:underline">Kiểm tra &amp; đặt →</a>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

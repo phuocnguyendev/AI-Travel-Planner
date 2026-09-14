@@ -61,6 +61,9 @@ export class HotelService {
         avgDistanceKm: Math.round(avg * 100) / 100,
         nearCount,
         explanation: `Gần ${nearCount}/${pois.length} địa điểm trong lịch trình (trung bình ${(Math.round(avg * 10) / 10)} km), ước tính tiết kiệm ~${savedMinPerDay} phút di chuyển mỗi lượt.`,
+        // F6: recommendation, NOT verified live availability. Booking deep-link to verify.
+        available: 'unknown' as const,
+        bookingUrl: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(h.name)}`,
       };
     });
 

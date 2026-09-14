@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export function useRegenerateDay() {
@@ -48,5 +48,33 @@ export function useWeatherAdjust() {
   return useMutation({
     mutationFn: (data: { days: any[]; lat: number; lng: number; date?: string; place?: string }) =>
       api.post('/ai/itinerary/weather-adjust', data).then((r) => r.data),
+  });
+}
+
+export function useSaveItinerary(tripId: string) {
+  return useMutation({
+    mutationFn: (data: { itineraries: any[]; label?: string }) =>
+      api.post(`/trips/${tripId}/itinerary`, data).then((r) => r.data),
+  });
+}
+
+export function useVersions(tripId: string, enabled = false) {
+  return useQuery({
+    queryKey: ['trips', tripId, 'versions'],
+    queryFn: () => api.get(`/trips/${tripId}/itinerary/versions`).then((r) => r.data),
+    enabled: !!tripId && enabled,
+  });
+}
+
+export function useRestoreVersion(tripId: string) {
+  return useMutation({
+    mutationFn: (versionId: string) =>
+      api.post(`/trips/${tripId}/itinerary/versions/${versionId}/restore`).then((r) => r.data),
+  });
+}
+
+export function useShareTrip(tripId: string) {
+  return useMutation({
+    mutationFn: () => api.post(`/trips/${tripId}/share`).then((r) => r.data),
   });
 }

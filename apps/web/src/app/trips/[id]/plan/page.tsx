@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -40,6 +40,11 @@ export default function PlanPage() {
   const checkBudget = useCheckBudget();
   const assistant = useTripAssistant();
   const weatherAdjust = useWeatherAdjust();
+  const saveItinerary = useSaveItinerary(id);
+  const restoreVersion = useRestoreVersion(id);
+  const shareTrip = useShareTrip(id);
+  const [showVersions, setShowVersions] = useState(false);
+  const versions = useVersions(id, showVersions);
 
   const [destination, setDestination] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -55,6 +60,8 @@ export default function PlanPage() {
   const [assistantMsg, setAssistantMsg] = useState('');
   const [assistantRes, setAssistantRes] = useState<any>(null);
   const [weatherRes, setWeatherRes] = useState<any>(null);
+  const [saveMsg, setSaveMsg] = useState('');
+  const [shareUrl, setShareUrl] = useState('');
 
   const totalDays = days.length;
   const coords = DEST_COORDS[fold(destination)];
@@ -147,6 +154,37 @@ export default function PlanPage() {
     } finally { setBusy(null); }
   };
 
+  const handleSave = async () => {
+    if (!days.length) return;
+    setBusy('save');
+    try {
+      await saveItinerary.mutateAsync({ itineraries: days });
+      setSaveMsg('✅ Đã lưu lịch trình');
+      setTimeout(() => setSaveMsg(''), 3000);
+      if (showVersions) versions.refetch();
+    } catch {
+      setSaveMsg('⚠️ Lưu thất bại');
+    } finally { setBusy(null); }
+  };
+
+  const handleShare = async () => {
+    setBusy('share');
+    try {
+      const res = await shareTrip.mutateAsync();
+      setShareUrl(`${window.location.origin}${res.path}`);
+    } finally { setBusy(null); }
+  };
+
+  const handleRestore = async (versionId: string) => {
+    setBusy('restore');
+    try {
+      const trip = await restoreVersion.mutateAsync(versionId);
+      const restored = trip?.itineraries || [];
+      if (restored.length) setDays(restored);
+      setShowVersions(false);
+    } finally { setBusy(null); }
+  };
+
   const toggleInterest = (i: string) =>
     setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
 
@@ -230,6 +268,54 @@ export default function PlanPage() {
                 <span>💰 Ước tính: {fmt(result.totalEstimatedCost)}đ</span>
                 <span>📅 {totalDays} ngày</span>
               </div>
+            </div>
+
+            {/* Save / Share / Versions toolbar */}
+            <div className="bg-white rounded-2xl p-4 mb-4 shadow-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <button onClick={handleSave} disabled={!!busy}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40">
+                  {busy === 'save' ? '⟳' : '💾 Lưu lịch trình'}
+                </button>
+                <button onClick={handleShare} disabled={!!busy}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40">
+                  {busy === 'share' ? '⟳' : '🔗 Chia sẻ'}
+                </button>
+                <button onClick={() => setShowVersions((v) => !v)}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">
+                  🕘 Phiên bản
+                </button>
+                {saveMsg && <span className="text-sm text-slate-500">{saveMsg}</span>}
+              </div>
+              {shareUrl && (
+                <div className="mt-2 flex items-center gap-2 text-sm">
+                  <input readOnly value={shareUrl} onFocus={(e) => e.currentTarget.select()}
+                    className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-600 bg-slate-50" />
+                  <button onClick={() => navigator.clipboard?.writeText(shareUrl)}
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs">Copy</button>
+                </div>
+              )}
+              {showVersions && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  {versions.isLoading ? (
+                    <div className="text-sm text-slate-400">Đang tải...</div>
+                  ) : !versions.data?.length ? (
+                    <div className="text-sm text-slate-400">Chưa có phiên bản nào. Bấm &quot;Lưu&quot; để tạo.</div>
+                  ) : (
+                    <ul className="space-y-1">
+                      {versions.data.map((v: any) => (
+                        <li key={v.id} className="flex items-center justify-between text-sm py-1">
+                          <span className="text-slate-600">v{v.version} {v.label ? `· ${v.label}` : ''} <span className="text-slate-300 text-xs">{new Date(v.createdAt).toLocaleString('vi-VN')}</span></span>
+                          <button onClick={() => handleRestore(v.id)} disabled={!!busy}
+                            className="px-3 py-1 rounded-full text-xs bg-violet-100 text-violet-700 hover:bg-violet-200 disabled:opacity-40">
+                            Khôi phục
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Adjustment toolbar */}

@@ -27,4 +27,9 @@ export interface ITripRepository {
   update(id: string, data: IUpdateTripData): Promise<TripEntity>;
   delete(id: string): Promise<void>;
   saveItineraries(tripId: string, itineraries: any[]): Promise<TripEntity>;
+  createVersion(tripId: string, data: any[], label?: string): Promise<any>;
+  getVersions(tripId: string): Promise<any[]>;
+  getVersion(tripId: string, versionId: string): Promise<any | null>;
+  setShareId(tripId: string, shareId: string): Promise<any>;
+  findByShareId(shareId: string): Promise<any | null>;
 }

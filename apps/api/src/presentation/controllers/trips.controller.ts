@@ -11,6 +11,9 @@ import { ITripRepository, TRIP_REPOSITORY } from '../../domain/repositories/trip
 import { CreateTripDto } from '../dto/trips/create-trip.dto';
 import { UpdateTripDto } from '../dto/trips/update-trip.dto';
 import { SaveItineraryDto } from '../dto/trips/save-itinerary.dto';
+import { SaveItineraryUseCase } from '../../application/use-cases/trips/save-itinerary.use-case';
+import { ItineraryVersionsUseCase } from '../../application/use-cases/trips/itinerary-versions.use-case';
+import { ShareTripUseCase } from '../../application/use-cases/trips/share-trip.use-case';
 
 @ApiTags('Trips')
 @ApiBearerAuth()
@@ -24,6 +27,9 @@ export class TripsController {
     private updateTripUseCase: UpdateTripUseCase,
     private deleteTripUseCase: DeleteTripUseCase,
     @Inject(TRIP_REPOSITORY) private tripRepo: ITripRepository,
+    private saveItineraryUseCase: SaveItineraryUseCase,
+    private versionsUseCase: ItineraryVersionsUseCase,
+    private shareTripUseCase: ShareTripUseCase,
   ) {}
 
   @ApiOperation({ summary: 'Create a new trip' })
@@ -56,15 +62,35 @@ export class TripsController {
     return this.deleteTripUseCase.execute(id, userId);
   }
 
-  @ApiOperation({ summary: 'Save itinerary for a trip' })
+  @ApiOperation({ summary: 'Save itinerary for a trip (also snapshots a version)' })
   @Post(':id/itinerary')
-  async saveItinerary(
+  saveItinerary(
     @CurrentUser('id') userId: string,
     @Param('id') tripId: string,
     @Body() dto: SaveItineraryDto,
   ) {
-    // Enforce ownership before mutating the trip's itinerary (throws 404/403)
-    await this.getTripUseCase.execute(tripId, userId);
-    return this.tripRepo.saveItineraries(tripId, dto.itineraries);
+    return this.saveItineraryUseCase.execute(tripId, userId, dto.itineraries, (dto as any).label);
+  }
+
+  @ApiOperation({ summary: 'List saved itinerary versions' })
+  @Get(':id/itinerary/versions')
+  listVersions(@CurrentUser('id') userId: string, @Param('id') tripId: string) {
+    return this.versionsUseCase.list(tripId, userId);
+  }
+
+  @ApiOperation({ summary: 'Restore a saved itinerary version' })
+  @Post(':id/itinerary/versions/:versionId/restore')
+  restoreVersion(
+    @CurrentUser('id') userId: string,
+    @Param('id') tripId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.versionsUseCase.restore(tripId, userId, versionId);
+  }
+
+  @ApiOperation({ summary: 'Create/get a public share link for a trip' })
+  @Post(':id/share')
+  share(@CurrentUser('id') userId: string, @Param('id') tripId: string) {
+    return this.shareTripUseCase.execute(tripId, userId);
   }
 }

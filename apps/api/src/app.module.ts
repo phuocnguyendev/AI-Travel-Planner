@@ -54,6 +54,9 @@ import { GetTripsUseCase } from './application/use-cases/trips/get-trips.use-cas
 import { GetTripUseCase } from './application/use-cases/trips/get-trip.use-case';
 import { UpdateTripUseCase } from './application/use-cases/trips/update-trip.use-case';
 import { DeleteTripUseCase } from './application/use-cases/trips/delete-trip.use-case';
+import { SaveItineraryUseCase } from './application/use-cases/trips/save-itinerary.use-case';
+import { ItineraryVersionsUseCase } from './application/use-cases/trips/itinerary-versions.use-case';
+import { ShareTripUseCase, GetSharedTripUseCase } from './application/use-cases/trips/share-trip.use-case';
 
 // Use Cases — Destinations
 import { GetDestinationsUseCase } from './application/use-cases/destinations/get-destinations.use-case';
@@ -124,6 +127,7 @@ import { UploadController } from './presentation/controllers/upload.controller';
 import { SearchController } from './presentation/controllers/search.controller';
 import { MetricsController } from './presentation/controllers/metrics.controller';
 import { RoutesController } from './presentation/controllers/routes.controller';
+import { SharedController } from './presentation/controllers/shared.controller';
 
 @Module({
   imports: [
@@ -149,6 +153,7 @@ import { RoutesController } from './presentation/controllers/routes.controller';
     SearchController,
     MetricsController,
     RoutesController,
+    SharedController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -205,6 +210,10 @@ import { RoutesController } from './presentation/controllers/routes.controller';
     GetTripUseCase,
     UpdateTripUseCase,
     DeleteTripUseCase,
+    SaveItineraryUseCase,
+    ItineraryVersionsUseCase,
+    ShareTripUseCase,
+    GetSharedTripUseCase,
 
     // Use Cases — Destinations
     GetDestinationsUseCase,

@@ -94,9 +94,23 @@ model Trip {
   endDate     DateTime
   budget      Float?
   status      String      @default("draft") // draft | planned | completed
+  shareId     String?     @unique // public read-only share link
   itineraries Itinerary[]
+  versions    ItineraryVersion[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+}
+
+model ItineraryVersion {
+  id        String   @id @default(cuid())
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  version   Int
+  label     String?
+  data      Json     // snapshot of the itinerary days
+  createdAt DateTime @default(now())
+
+  @@unique([tripId, version])
 }
 
 model Itinerary {

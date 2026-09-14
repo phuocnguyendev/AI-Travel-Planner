@@ -90,6 +90,11 @@ import { RunAgentUseCase } from './application/use-cases/agent/run-agent.use-cas
 import { HotelService } from './infrastructure/recommendation/hotel.service';
 import { CurrencyService } from './infrastructure/external/currency/currency.service';
 
+// Planning core (Constraint + Validation) — P0
+import { ExtractConstraintsUseCase } from './application/use-cases/planning/extract-constraints.use-case';
+import { ValidateItineraryUseCase } from './application/use-cases/planning/validate-itinerary.use-case';
+import { ItineraryValidationService } from './infrastructure/planning/itinerary-validation.service';
+
 // Use Cases — Recommendations
 import { SemanticSearchUseCase } from './application/use-cases/recommendations/semantic-search.use-case';
 import { GetTrendingUseCase } from './application/use-cases/recommendations/get-trending.use-case';
@@ -240,6 +245,9 @@ import { SharedController } from './presentation/controllers/shared.controller';
     HotelService,
     CurrencyService,
     RunAgentUseCase,
+    ItineraryValidationService,
+    ExtractConstraintsUseCase,
+    ValidateItineraryUseCase,
 
     // Use Cases — Recommendations
     SemanticSearchUseCase,

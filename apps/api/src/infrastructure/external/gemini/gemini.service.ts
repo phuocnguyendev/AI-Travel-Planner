@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { z } from 'zod';
+import { parseWithSchema } from '../../common/json';
+import { ItinerarySchema } from '../../../domain/planning/itinerary.schema';
+import { ConstraintModel, ConstraintModelSchema, EMPTY_CONSTRAINTS } from '../../../domain/planning/constraint.model';
 
 @Injectable()
 export class GeminiService {
@@ -15,6 +19,60 @@ export class GeminiService {
 
   getGenerativeModel(modelName: string) {
     return this.genAI.getGenerativeModel({ model: modelName });
+  }
+
+  /**
+   * Generate JSON and validate it against a zod schema (R1 — never trust raw LLM
+   * output). One repair retry on invalid output, then throws.
+   */
+  private async generateValidated<T>(prompt: string, schema: z.ZodType<T>, label = 'output'): Promise<T> {
+    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const firstText = (await model.generateContent(prompt)).response.text();
+    const first = parseWithSchema(firstText, schema);
+    if (first.ok) return first.data as T;
+
+    this.logger.warn(`Invalid ${label} from model, attempting one repair: ${first.error}`);
+    const repairPrompt = `Sửa lại JSON sau cho ĐÚNG định dạng yêu cầu. Lỗi: ${first.error}\nChỉ trả về JSON hợp lệ, không markdown.\n\n${firstText}`;
+    const secondText = (await model.generateContent(repairPrompt)).response.text();
+    const second = parseWithSchema(secondText, schema);
+    if (second.ok) return second.data as T;
+    throw new Error(`Could not obtain valid ${label}: ${second.error}`);
+  }
+
+  /** Extract structured travel constraints from free text (F1). */
+  async extractConstraints(text: string): Promise<ConstraintModel> {
+    const prompt = `Trích xuất RÀNG BUỘC du lịch từ yêu cầu của người dùng thành JSON.
+Yêu cầu: "${text}"
+
+Chỉ đưa vào các trường CÓ trong yêu cầu (bỏ qua trường không nhắc tới). Cấu trúc:
+{
+  "budget": { "currency": "VND", "max": 8000000 },
+  "travelers": 2,
+  "dates": { "start": "YYYY-MM-DD", "end": "YYYY-MM-DD" },
+  "schedule": { "earliestStartTime": "08:00", "latestEndTime": "22:00", "restTimeMin": 60 },
+  "walking": { "maxKmPerDay": 5 },
+  "maxTravelMinPerDay": 180,
+  "transportPreference": ["car"],
+  "travelStyle": "relax",
+  "interests": ["beach"],
+  "foodPreferences": ["seafood"],
+  "dietaryRestrictions": ["vegetarian"],
+  "mustVisit": ["..."],
+  "avoid": ["..."],
+  "intensity": "low",
+  "minActivitiesPerDay": 3,
+  "maxActivitiesPerDay": 6,
+  "hotelPreference": "...",
+  "preferredArea": "...",
+  "maxDailySpend": 2000000
+}
+Chỉ trả về JSON, không markdown.`;
+    try {
+      return await this.generateValidated(prompt, ConstraintModelSchema, 'constraints');
+    } catch (e) {
+      this.logger.warn(`extractConstraints failed, returning empty: ${(e as Error).message}`);
+      return EMPTY_CONSTRAINTS;
+    }
   }
 
   async getEmbedding(text: string): Promise<number[] | null> {
@@ -86,14 +144,8 @@ Hãy tạo lịch trình CHI TIẾT theo format JSON sau (KHÔNG thêm text ngo�
 
     this.logger.log(`Generating itinerary for ${dto.destination}, ${dto.days} days`);
 
-    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('Could not parse itinerary JSON');
-
-    return JSON.parse(jsonMatch[0]);
+    // R1: validate the model output against the itinerary schema (repair once).
+    return this.generateValidated(prompt, ItinerarySchema, 'itinerary');
   }
 
   /** Streams a chat reply chunk-by-chunk (for SSE / token-by-token UI). */

@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
-import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip } from '@/hooks/useItinerary';
+import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -44,6 +44,11 @@ export default function PlanPage() {
   const saveItinerary = useSaveItinerary(id);
   const restoreVersion = useRestoreVersion(id);
   const shareTrip = useShareTrip(id);
+  const extractConstraints = useExtractConstraints();
+  const validateItinerary = useValidateItinerary();
+  const [constraintText, setConstraintText] = useState('');
+  const [constraints, setConstraints] = useState<any>(null);
+  const [validation, setValidation] = useState<any>(null);
   const [showVersions, setShowVersions] = useState(false);
   const versions = useVersions(id, showVersions);
 
@@ -198,6 +203,26 @@ export default function PlanPage() {
       const restored = trip?.itineraries || [];
       if (restored.length) setDays(restored);
       setShowVersions(false);
+    } finally { setBusy(null); }
+  };
+
+  const handleExtractConstraints = async () => {
+    if (!constraintText.trim()) return;
+    setBusy('constraints');
+    try {
+      const res = await extractConstraints.mutateAsync(constraintText);
+      setConstraints(res.constraints);
+    } finally { setBusy(null); }
+  };
+
+  const handleValidate = async () => {
+    if (!days.length) return;
+    setBusy('validate');
+    try {
+      const merged = { ...(constraints || {}) };
+      if (trip?.budget && !merged.budget) merged.budget = { currency: 'VND', max: trip.budget };
+      const res = await validateItinerary.mutateAsync({ days, constraints: merged, travelers: constraints?.travelers || groupSize });
+      setValidation(res);
     } finally { setBusy(null); }
   };
 
@@ -415,6 +440,55 @@ export default function PlanPage() {
                       className="mt-2 px-3 py-1 rounded-full text-xs bg-violet-600 text-white hover:bg-violet-700">
                       ✅ Áp dụng thay đổi
                     </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Constraint + Validation (deterministic) */}
+            <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-semibold text-slate-700 text-sm">🧪 Ràng buộc &amp; Kiểm định</span>
+                <button onClick={handleValidate} disabled={!!busy}
+                  className="px-3 py-1 rounded-full text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 disabled:opacity-40">
+                  {busy === 'validate' ? '⟳' : 'Kiểm định lịch trình'}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input value={constraintText} onChange={(e) => setConstraintText(e.target.value)}
+                  placeholder='VD: "2 người, tối đa 5km đi bộ/ngày, không dậy trước 8h, tránh chợ đêm"'
+                  className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                <button onClick={handleExtractConstraints} disabled={!!busy || !constraintText.trim()}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 disabled:opacity-40">
+                  {busy === 'constraints' ? '⟳' : 'Trích xuất'}
+                </button>
+              </div>
+
+              {constraints && (
+                <div className="mt-2 flex flex-wrap gap-1 text-xs">
+                  {constraints.budget?.max && <span className="bg-slate-100 px-2 py-0.5 rounded-full">💰 ≤ {Number(constraints.budget.max).toLocaleString('vi-VN')}</span>}
+                  {constraints.travelers && <span className="bg-slate-100 px-2 py-0.5 rounded-full">👥 {constraints.travelers}</span>}
+                  {constraints.walking?.maxKmPerDay && <span className="bg-slate-100 px-2 py-0.5 rounded-full">🚶 ≤ {constraints.walking.maxKmPerDay}km/ngày</span>}
+                  {constraints.schedule?.earliestStartTime && <span className="bg-slate-100 px-2 py-0.5 rounded-full">⏰ từ {constraints.schedule.earliestStartTime}</span>}
+                  {(constraints.avoid || []).map((a: string) => <span key={a} className="bg-red-50 text-red-600 px-2 py-0.5 rounded-full">🚫 {a}</span>)}
+                  {(constraints.interests || []).map((i: string) => <span key={i} className="bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full">{i}</span>)}
+                </div>
+              )}
+
+              {validation && (
+                <div className="mt-3">
+                  <div className={`text-sm font-medium ${validation.valid ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {validation.valid ? '✅ Lịch trình hợp lệ' : `❌ ${validation.violations.filter((v: any) => v.severity === 'error').length} lỗi cần sửa`}
+                    <span className="text-slate-400 font-normal"> · đã kiểm: {validation.checked.join(', ') || '—'}</span>
+                  </div>
+                  {validation.violations.length > 0 && (
+                    <ul className="mt-2 space-y-1">
+                      {validation.violations.map((v: any, i: number) => (
+                        <li key={i} className={`text-sm px-3 py-1.5 rounded-lg ${v.severity === 'error' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
+                          {v.severity === 'error' ? '⛔' : '⚠️'} {v.day ? `Ngày ${v.day}: ` : ''}{v.message}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               )}

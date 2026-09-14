@@ -78,3 +78,21 @@ export function useShareTrip(tripId: string) {
     mutationFn: () => api.post(`/trips/${tripId}/share`).then((r) => r.data),
   });
 }
+
+export function useExtractConstraints() {
+  return useMutation({
+    mutationFn: (text: string) => api.post('/ai/constraints/extract', { text }).then((r) => r.data),
+  });
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  violations: { type: string; severity: 'error' | 'warning' | 'info'; day?: number; message: string }[];
+  checked: string[];
+}
+
+export function useValidateItinerary() {
+  return useMutation<ValidationResult, unknown, { days: any[]; constraints?: any; travelers?: number }>({
+    mutationFn: (data) => api.post('/ai/itinerary/validate', data).then((r) => r.data),
+  });
+}

@@ -14,6 +14,9 @@ import { TripAssistantUseCase } from '../../application/use-cases/assistant/trip
 import { WeatherAdjustUseCase } from '../../application/use-cases/assistant/weather-adjust.use-case';
 import { RunAgentUseCase } from '../../application/use-cases/agent/run-agent.use-case';
 import { AgentDto } from '../dto/agent/agent.dto';
+import { ExtractConstraintsUseCase } from '../../application/use-cases/planning/extract-constraints.use-case';
+import { ValidateItineraryUseCase } from '../../application/use-cases/planning/validate-itinerary.use-case';
+import { ExtractConstraintsDto, ValidateItineraryDto } from '../dto/planning/planning.dto';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
 import { RegenerateDayDto, AdjustItineraryDto, PlanBudgetDto, CheckBudgetDto } from '../dto/itinerary/itinerary.dto';
@@ -34,7 +37,21 @@ export class AiController {
     private tripAssistantUseCase: TripAssistantUseCase,
     private weatherAdjustUseCase: WeatherAdjustUseCase,
     private runAgentUseCase: RunAgentUseCase,
+    private extractConstraintsUseCase: ExtractConstraintsUseCase,
+    private validateItineraryUseCase: ValidateItineraryUseCase,
   ) {}
+
+  @ApiOperation({ summary: 'Extract structured constraints from free text (Constraint Engine)' })
+  @Post('constraints/extract')
+  extractConstraints(@Body() dto: ExtractConstraintsDto) {
+    return this.extractConstraintsUseCase.execute(dto.text);
+  }
+
+  @ApiOperation({ summary: 'Deterministically validate an itinerary against constraints' })
+  @Post('itinerary/validate')
+  validateItinerary(@Body() dto: ValidateItineraryDto) {
+    return this.validateItineraryUseCase.execute(dto.days, dto.constraints, dto.travelers);
+  }
 
   @ApiOperation({ summary: 'AI Travel Agent — tool-calling loop (search, weather, route, budget, hotel)' })
   @UseGuards(AiRateLimitGuard)

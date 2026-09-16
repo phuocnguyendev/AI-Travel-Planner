@@ -5,25 +5,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
-	"net/url"
 	"strings"
-	"time"
 
 	"github.com/your-org/ai-travel-planner/worker/db"
 	"github.com/your-org/ai-travel-planner/worker/metrics"
 )
 
-// Crawler fetches REAL place data from the Google Places API (Text Search).
-// No key configured → the crawler is disabled and writes nothing (never fake data).
+// Crawler fetches REAL place data via a pluggable PlacesProvider
+// (osm | geoapify | google). No fabricated data.
 type Crawler struct {
-	db     *db.DB
-	apiKey string
-	client *http.Client
+	db       *db.DB
+	provider PlacesProvider
 }
 
-func New(database *db.DB, apiKey string) *Crawler {
-	return &Crawler{db: database, apiKey: apiKey, client: &http.Client{Timeout: 15 * time.Second}}
+func New(database *db.DB, provider PlacesProvider) *Crawler {
+	return &Crawler{db: database, provider: provider}
 }
 
 type PlaceData struct {
@@ -37,32 +33,16 @@ type PlaceData struct {
 	Reviews     int
 }
 
-// Category → Places text-search phrase.
-var categoryQueries = map[string]string{
-	"attraction": "tourist attractions in",
-	"restaurant": "restaurants in",
-	"hotel":      "hotels in",
-}
-
 func (c *Crawler) CrawlDestination(ctx context.Context, slug, destinationID string) error {
-	if c.apiKey == "" {
-		log.Printf("[crawler] disabled (no GOOGLE_API_KEY; enable Places API) — skip %s", slug)
-		return nil
-	}
 	name, err := c.db.GetDestinationName(ctx, destinationID)
 	if err != nil || name == "" {
 		name = strings.ReplaceAll(slug, "-", " ")
 	}
-	log.Printf("[crawler] Crawling real places for %s (%s)", name, slug)
+	log.Printf("[crawler] Crawling real places for %s (%s) via %s", name, slug, c.provider.Name())
 
-	var all []PlaceData
-	for typ, phrase := range categoryQueries {
-		places, err := c.searchPlaces(ctx, fmt.Sprintf("%s %s, Vietnam", phrase, name), typ)
-		if err != nil {
-			log.Printf("[crawler] Places search failed (%s): %v", typ, err)
-			continue
-		}
-		all = append(all, places...)
+	all, err := c.provider.Search(ctx, name)
+	if err != nil {
+		return fmt.Errorf("provider %s failed: %w", c.provider.Name(), err)
 	}
 	if len(all) == 0 {
 		log.Printf("[crawler] No places returned for %s", slug)
@@ -70,6 +50,9 @@ func (c *Crawler) CrawlDestination(ctx context.Context, slug, destinationID stri
 	}
 
 	for _, p := range all {
+		if p.Lat == 0 || p.Lng == 0 {
+			continue
+		}
 		placeID := fmt.Sprintf("crawled-%s-%s", slug, sanitizeID(p.Name))
 		dbPlace := db.Place{
 			ID: placeID, Name: p.Name, Description: p.Description, Type: p.Type,
@@ -94,64 +77,7 @@ func (c *Crawler) CrawlDestination(ctx context.Context, slug, destinationID stri
 	return nil
 }
 
-type placesResponse struct {
-	Status  string `json:"status"`
-	Results []struct {
-		Name             string  `json:"name"`
-		FormattedAddress string  `json:"formatted_address"`
-		Rating           float64 `json:"rating"`
-		UserRatingsTotal int     `json:"user_ratings_total"`
-		Geometry         struct {
-			Location struct {
-				Lat float64 `json:"lat"`
-				Lng float64 `json:"lng"`
-			} `json:"location"`
-		} `json:"geometry"`
-	} `json:"results"`
-}
-
-func (c *Crawler) searchPlaces(ctx context.Context, query, typ string) ([]PlaceData, error) {
-	endpoint := "https://maps.googleapis.com/maps/api/place/textsearch/json?query=" +
-		url.QueryEscape(query) + "&region=vn&key=" + c.apiKey
-	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("places API returned %d", resp.StatusCode)
-	}
-	var data placesResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return nil, err
-	}
-	if data.Status != "OK" && data.Status != "ZERO_RESULTS" {
-		return nil, fmt.Errorf("places API status: %s", data.Status)
-	}
-
-	var out []PlaceData
-	for i, r := range data.Results {
-		if i >= 8 { // cap per category
-			break
-		}
-		out = append(out, PlaceData{
-			Name: r.Name, Description: r.FormattedAddress, Type: typ, Address: r.FormattedAddress,
-			Lat: r.Geometry.Location.Lat, Lng: r.Geometry.Location.Lng,
-			Rating: r.Rating, Reviews: r.UserRatingsTotal,
-		})
-	}
-	return out, nil
-}
-
 func (c *Crawler) CrawlAll(ctx context.Context) error {
-	if c.apiKey == "" {
-		log.Println("[crawler] disabled (no GOOGLE_API_KEY; enable Places API)")
-		return nil
-	}
 	rows, err := c.db.Pool.Query(ctx, `SELECT id, slug FROM "Destination"`)
 	if err != nil {
 		return err
@@ -176,9 +102,6 @@ func (c *Crawler) CrawlAll(ctx context.Context) error {
 }
 
 func calculateAvgRating(places []PlaceData) float64 {
-	if len(places) == 0 {
-		return 0
-	}
 	var sum float64
 	var n int
 	for _, p := range places {

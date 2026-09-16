@@ -43,7 +43,7 @@ func main() {
 	var runner *jobs.Runner
 	var consumer *queue.Consumer
 	if database != nil && publisher != nil {
-		runner = jobs.New(database, publisher, cfg.GoogleAPIKey)
+		runner = jobs.New(database, publisher, cfg.GoogleAPIKey, cfg.PlacesProvider, cfg.GeoapifyKey)
 
 		// Start queue consumer
 		consumer, err = queue.NewConsumer(cfg.RabbitMQURL)

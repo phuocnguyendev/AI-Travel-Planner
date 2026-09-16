@@ -8,11 +8,13 @@ import (
 )
 
 type Config struct {
-	DatabaseURL  string
-	RabbitMQURL  string
-	GoogleAPIKey string
-	APIURL       string
-	Port         string
+	DatabaseURL    string
+	RabbitMQURL    string
+	GoogleAPIKey   string
+	PlacesProvider string // osm | geoapify | google
+	GeoapifyKey    string
+	APIURL         string
+	Port           string
 }
 
 func Load() *Config {
@@ -21,11 +23,13 @@ func Load() *Config {
 	}
 
 	return &Config{
-		DatabaseURL:  getEnv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/travel_planner"),
-		RabbitMQURL:  getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
-		GoogleAPIKey: getEnv("GOOGLE_API_KEY", ""),
-		APIURL:       getEnv("API_URL", "http://localhost:3001/api/v1"),
-		Port:         getEnv("WORKER_PORT", "3002"),
+		DatabaseURL:    getEnv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/travel_planner"),
+		RabbitMQURL:    getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		GoogleAPIKey:   getEnv("GOOGLE_API_KEY", ""),
+		PlacesProvider: getEnv("PLACES_PROVIDER", "osm"),
+		GeoapifyKey:    getEnv("GEOAPIFY_API_KEY", ""),
+		APIURL:         getEnv("API_URL", "http://localhost:3001/api/v1"),
+		Port:           getEnv("WORKER_PORT", "3002"),
 	}
 }
 

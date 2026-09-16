@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"sync"
+	"time"
 
 	"github.com/your-org/ai-travel-planner/worker/crawler"
 	"github.com/your-org/ai-travel-planner/worker/db"
@@ -25,11 +27,13 @@ type Runner struct {
 	embeddingMu sync.Mutex
 }
 
-func New(database *db.DB, pub *queue.Publisher, apiKey string) *Runner {
+func New(database *db.DB, pub *queue.Publisher, googleKey, placesProvider, geoapifyKey string) *Runner {
+	client := &http.Client{Timeout: 20 * time.Second}
+	provider := crawler.NewProvider(placesProvider, googleKey, geoapifyKey, client)
 	return &Runner{
 		db:        database,
-		crawler:   crawler.New(database, apiKey),
-		embedder:  embeddings.New(apiKey, database),
+		crawler:   crawler.New(database, provider),
+		embedder:  embeddings.New(googleKey, database),
 		weather:   weather.New(),
 		publisher: pub,
 	}

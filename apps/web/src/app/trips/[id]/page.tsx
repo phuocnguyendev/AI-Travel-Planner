@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useTrip } from '@/hooks/useTrips';
-import { useProposals, useDecideProposal } from '@/hooks/useItinerary';
+import { useProposals, useDecideProposal, useEnrichCoords } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -9,61 +9,22 @@ import ItineraryTimeline from '@/components/Timeline/ItineraryTimeline';
 
 const TripMap = dynamic(() => import('@/components/Map/TripMap'), { ssr: false, loading: () => <div className="w-full h-full bg-slate-100 rounded-2xl animate-pulse" /> });
 
-const PLACE_COORDS: Record<string, { lat: number; lng: number }> = {
-  'ho xuan huong': { lat: 11.9419, lng: 108.4354 },
-  'cho da lat': { lat: 11.9421, lng: 108.4379 },
-  'vuon hoa da lat': { lat: 11.9574, lng: 108.4389 },
-  'pho co hoi an': { lat: 15.88, lng: 108.338 },
-  'chua cau': { lat: 15.8775, lng: 108.3267 },
-  'cau rong': { lat: 16.0612, lng: 108.2275 },
-  'bai bien my khe': { lat: 16.0497, lng: 108.2469 },
-  'ba na hills': { lat: 15.9932, lng: 107.9941 },
-  'bai sao': { lat: 10.0283, lng: 103.9942 },
-};
-
-const DEST_CENTERS: Record<string, [number, number]> = {
-  'da lat': [11.9419, 108.4354],
-  'hoi an': [15.88, 108.338],
-  'da nang': [16.0544, 108.2022],
-  'phu quoc': [10.2899, 103.9840],
-  'ha noi': [21.0285, 105.8542],
-  'ho chi minh': [10.8231, 106.6297],
-  'nha trang': [12.2388, 109.1967],
-  'ha long': [20.9101, 107.1839],
-  'sa pa': [22.3364, 103.8438],
-  'ha giang': [22.8231, 104.9840],
-};
-
-// Fold Vietnamese diacritics so 'Hồ Xuân Hương' matches the ASCII lookup keys.
-function normalize(str: string): string {
-  return (str || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
-
+// Map points come from REAL coordinates on the itinerary items (enriched from
+// the DB) — no hardcoded coordinate tables. Items without coords are omitted.
 function extractMapPoints(itinerary: any[]): any[] {
   const points: any[] = [];
   itinerary.forEach((day) => {
     (day.items || []).forEach((item: any) => {
-      const key = normalize(item.name);
-      const coords = PLACE_COORDS[key];
-      if (coords) {
-        points.push({ ...coords, label: item.name, type: item.type, day: day.day, time: item.time });
+      if (item.lat != null && item.lng != null) {
+        points.push({ lat: item.lat, lng: item.lng, label: item.name, type: item.type, day: day.day, time: item.time });
       }
     });
   });
   return points;
 }
 
-function guessCenter(itineraries: any[]): [number, number] | undefined {
-  const allText = normalize(JSON.stringify(itineraries));
-  for (const [key, coords] of Object.entries(DEST_CENTERS)) {
-    if (allText.includes(key)) return coords;
-  }
-  return undefined;
+function guessCenter(points: any[]): [number, number] | undefined {
+  return points.length ? [points[0].lat, points[0].lng] : undefined;
 }
 
 type TabType = 'timeline' | 'map' | 'both';
@@ -73,6 +34,7 @@ export default function TripDetailPage() {
   const { data: trip, isLoading } = useTrip(id);
   const { data: proposals } = useProposals(id);
   const decide = useDecideProposal(id);
+  const { data: enrichedItins } = useEnrichCoords(id, trip?.itineraries || []);
   const [activeDay, setActiveDay] = useState(0);
   const [view, setView] = useState<TabType>('both');
 
@@ -82,9 +44,9 @@ export default function TripDetailPage() {
   const start = new Date(trip.startDate);
   const end = new Date(trip.endDate);
   const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  const itineraries = trip.itineraries || [];
+  const itineraries = enrichedItins || trip.itineraries || [];
   const mapPoints = extractMapPoints(itineraries);
-  const center = guessCenter(itineraries);
+  const center = guessCenter(mapPoints);
 
   const hasItinerary = itineraries.length > 0;
 

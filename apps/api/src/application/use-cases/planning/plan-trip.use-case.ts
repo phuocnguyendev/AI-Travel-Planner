@@ -3,6 +3,7 @@ import { GeminiService } from '../../../infrastructure/external/gemini/gemini.se
 import { ItineraryValidationService } from '../../../infrastructure/planning/itinerary-validation.service';
 import { RepairService } from '../../../infrastructure/planning/repair.service';
 import { ScoringService } from '../../../infrastructure/planning/scoring.service';
+import { CoordEnrichmentService } from '../../../infrastructure/planning/coord-enrichment.service';
 import { PreferenceService } from '../../../infrastructure/preference/preference.service';
 import { ITripRepository, TRIP_REPOSITORY } from '../../../domain/repositories/trip.repository.interface';
 import { ConstraintModel } from '../../../domain/planning/constraint.model';
@@ -35,6 +36,7 @@ export class PlanTripUseCase {
     private validator: ItineraryValidationService,
     private repair: RepairService,
     private scorer: ScoringService,
+    private enrich: CoordEnrichmentService,
     private preferences: PreferenceService,
     @Inject(TRIP_REPOSITORY) private tripRepo: ITripRepository,
   ) {}
@@ -74,7 +76,9 @@ export class PlanTripUseCase {
     });
     let days = itinerary.days;
 
-    // 3) Deterministic reschedule + validate
+    // 3) Enrich items with REAL coordinates from the DB (no hardcoded tables),
+    //    then deterministic reschedule + validate (now geo-aware).
+    days = await this.enrich.enrich(days);
     days = this.repair.rescheduleForTravelTime(days, constraints);
     let validation = this.validator.validate(days, constraints, { travelers: constraints.travelers });
 

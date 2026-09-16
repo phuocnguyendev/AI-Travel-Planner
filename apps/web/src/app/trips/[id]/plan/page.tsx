@@ -5,17 +5,9 @@ import { useTripCollab } from '@/hooks/useTripCollab';
 import { useGenerateItinerary } from '@/hooks/useAI';
 import { useRegenerateDay, useAdjustItinerary, usePlanBudget, useCheckBudget, useTripAssistant, useWeatherAdjust, useSaveItinerary, useVersions, useRestoreVersion, useShareTrip, useExtractConstraints, useValidateItinerary, usePlanTrip, useScoreItinerary, useCreateProposal } from '@/hooks/useItinerary';
 import { useParams } from 'next/navigation';
+import { api } from '@/lib/api';
 import Link from 'next/link';
 
-// Representative coordinates for weather adjustment (matched by folded name).
-const DEST_COORDS: Record<string, { lat: number; lng: number }> = {
-  'da lat': { lat: 11.94, lng: 108.44 }, 'hoi an': { lat: 15.88, lng: 108.34 },
-  'da nang': { lat: 16.05, lng: 108.22 }, 'phu quoc': { lat: 10.29, lng: 103.98 },
-  'ha noi': { lat: 21.03, lng: 105.85 }, 'ho chi minh': { lat: 10.82, lng: 106.63 },
-  'nha trang': { lat: 12.24, lng: 109.19 }, 'ha long': { lat: 20.91, lng: 107.18 },
-  'sa pa': { lat: 22.34, lng: 103.84 }, 'ha giang': { lat: 22.82, lng: 104.98 },
-};
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
 
 const DIM_LABELS: Record<string, string> = {
   constraintSatisfaction: 'Ràng buộc',
@@ -98,7 +90,6 @@ export default function PlanPage() {
   }, [days]);
 
   const totalDays = days.length;
-  const coords = DEST_COORDS[fold(destination)];
 
   const handleGenerate = async () => {
     if (!trip || !destination) return;
@@ -179,9 +170,12 @@ export default function PlanPage() {
   };
 
   const handleWeather = async () => {
-    if (!coords || !days.length) return;
+    if (!days.length || !destination) return;
     setBusy('weather');
     try {
+      // Resolve real coordinates from the DB (no hardcoded table).
+      const coords = await api.get('/destinations/resolve-coords', { params: { name: destination } }).then((r) => r.data);
+      if (!coords?.lat) { setWeatherRes({ adjusted: false, notes: ['Chưa có dữ liệu toạ độ cho điểm đến này (cần crawl địa điểm trước).'] }); return; }
       const res = await weatherAdjust.mutateAsync({ days, lat: coords.lat, lng: coords.lng, place: destination });
       setWeatherRes(res);
       if (res.adjusted && res.days) { setDays(res.days); setBudgetCheck(null); }
@@ -471,12 +465,10 @@ export default function PlanPage() {
             <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-slate-700 text-sm">🤖 Trợ lý chuyến đi</span>
-                {coords && (
-                  <button onClick={handleWeather} disabled={!!busy}
-                    className="px-3 py-1 rounded-full text-xs bg-cyan-100 text-cyan-700 hover:bg-cyan-200 disabled:opacity-40">
-                    {busy === 'weather' ? '⟳' : '🌦️ Điều chỉnh theo thời tiết'}
-                  </button>
-                )}
+                <button onClick={handleWeather} disabled={!!busy}
+                  className="px-3 py-1 rounded-full text-xs bg-cyan-100 text-cyan-700 hover:bg-cyan-200 disabled:opacity-40">
+                  {busy === 'weather' ? '⟳' : '🌦️ Điều chỉnh theo thời tiết'}
+                </button>
               </div>
               <div className="flex gap-2">
                 <input value={assistantMsg} onChange={(e) => setAssistantMsg(e.target.value)}

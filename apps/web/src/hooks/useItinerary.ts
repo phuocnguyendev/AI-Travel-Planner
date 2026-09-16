@@ -124,6 +124,15 @@ export function useValidateItinerary() {
   });
 }
 
+export function useEnrichCoords(tripId: string, days: any[]) {
+  return useQuery<any[]>({
+    queryKey: ['enrich-coords', tripId, (days || []).length],
+    queryFn: () => api.post('/ai/itinerary/enrich-coords', { days }).then((r) => r.data.days),
+    enabled: (days || []).length > 0,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useScoreItinerary() {
   return useMutation({
     mutationFn: (data: { days: any[]; constraints?: any; travelers?: number }) =>

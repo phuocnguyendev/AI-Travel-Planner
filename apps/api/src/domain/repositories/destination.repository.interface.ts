@@ -18,4 +18,6 @@ export interface IDestinationRepository {
   getPlacesBySlug(slug: string): Promise<any[]>;
   semanticSearch(vectorStr: string, limit: number, region?: string): Promise<any[]>;
   getTrending(limit: number): Promise<DestinationEntity[]>;
+  findPlaceCoordsByNames(names: string[]): Promise<{ name: string; lat: number; lng: number; type: string }[]>;
+  getDestinationCentroid(name: string): Promise<{ lat: number; lng: number } | null>;
 }

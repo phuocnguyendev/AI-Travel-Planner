@@ -104,6 +104,7 @@ import { ScoreItineraryUseCase } from './application/use-cases/planning/score-it
 import { ItineraryValidationService } from './infrastructure/planning/itinerary-validation.service';
 import { RepairService } from './infrastructure/planning/repair.service';
 import { ScoringService } from './infrastructure/planning/scoring.service';
+import { CoordEnrichmentService } from './infrastructure/planning/coord-enrichment.service';
 import { PreferenceService } from './infrastructure/preference/preference.service';
 import { PreferencesController } from './presentation/controllers/preferences.controller';
 
@@ -267,6 +268,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     ItineraryValidationService,
     RepairService,
     ScoringService,
+    CoordEnrichmentService,
     PreferenceService,
     ExtractConstraintsUseCase,
     ValidateItineraryUseCase,

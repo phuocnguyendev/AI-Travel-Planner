@@ -31,6 +31,12 @@ export class DestinationsController {
     return this.getDestinationsUseCase.execute(query);
   }
 
+  @ApiOperation({ summary: 'Resolve a representative coordinate for a destination name (real Place data)' })
+  @Get('resolve-coords')
+  resolveCoords(@Query('name') name: string) {
+    return this.destRepo.getDestinationCentroid(name || '');
+  }
+
   @ApiOperation({ summary: 'Get destination by slug' })
   @Get(':slug')
   findOne(@Param('slug') slug: string) {

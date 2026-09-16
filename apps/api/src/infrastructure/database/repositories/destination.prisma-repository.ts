@@ -100,6 +100,25 @@ export class DestinationPrismaRepository implements IDestinationRepository {
     }));
   }
 
+  async findPlaceCoordsByNames(names: string[]) {
+    if (!names.length) return [];
+    return this.prisma.place.findMany({
+      where: { OR: names.map((n) => ({ name: { contains: n, mode: 'insensitive' as any } })) },
+      select: { name: true, lat: true, lng: true, type: true },
+    }) as any;
+  }
+
+  async getDestinationCentroid(name: string) {
+    const like = `%${name}%`;
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT AVG(p.lat) AS lat, AVG(p.lng) AS lng
+      FROM "Place" p JOIN "Destination" d ON p."destinationId" = d.id
+      WHERE d.name ILIKE ${like} OR d.province ILIKE ${like}
+    `);
+    const r = rows?.[0];
+    return r?.lat != null ? { lat: Number(r.lat), lng: Number(r.lng) } : null;
+  }
+
   async findAllForIndex() {
     return this.prisma.destination.findMany({
       select: {

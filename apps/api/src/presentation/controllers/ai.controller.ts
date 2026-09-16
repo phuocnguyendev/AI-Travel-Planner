@@ -19,6 +19,7 @@ import { ExtractConstraintsUseCase } from '../../application/use-cases/planning/
 import { ValidateItineraryUseCase } from '../../application/use-cases/planning/validate-itinerary.use-case';
 import { PlanTripUseCase } from '../../application/use-cases/planning/plan-trip.use-case';
 import { ScoreItineraryUseCase } from '../../application/use-cases/planning/score-itinerary.use-case';
+import { CoordEnrichmentService } from '../../infrastructure/planning/coord-enrichment.service';
 import { ExtractConstraintsDto, ValidateItineraryDto, PlanTripDto } from '../dto/planning/planning.dto';
 import { GenerateItineraryDto } from '../dto/ai/generate-itinerary.dto';
 import { ChatDto } from '../dto/ai/chat.dto';
@@ -44,7 +45,14 @@ export class AiController {
     private validateItineraryUseCase: ValidateItineraryUseCase,
     private planTripUseCase: PlanTripUseCase,
     private scoreItineraryUseCase: ScoreItineraryUseCase,
+    private coordEnrichment: CoordEnrichmentService,
   ) {}
+
+  @ApiOperation({ summary: 'Attach real coordinates to itinerary items from the DB' })
+  @Post('itinerary/enrich-coords')
+  async enrichCoords(@Body() dto: { days: any[] }) {
+    return { days: await this.coordEnrichment.enrich(dto.days || []) };
+  }
 
   @ApiOperation({ summary: 'Full planning pipeline: generate → validate → repair → validate' })
   @UseGuards(AiRateLimitGuard)

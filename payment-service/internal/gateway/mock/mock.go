@@ -36,7 +36,8 @@ func (g *Gateway) CreatePayment(_ context.Context, req gateway.CreatePaymentRequ
 }
 
 func (g *Gateway) GetPayment(_ context.Context, txnID string) (*gateway.PaymentResponse, error) {
-	return &gateway.PaymentResponse{TxnID: txnID, Status: "PENDING"}, nil
+	// Mock không giữ state — trạng thái chỉ đổi qua webhook, nên đối soát trả PENDING.
+	return &gateway.PaymentResponse{TxnID: txnID, Status: gateway.StatusPending}, nil
 }
 
 func (g *Gateway) CancelPayment(_ context.Context, _ string) error { return nil }

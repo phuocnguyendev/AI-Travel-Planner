@@ -7,6 +7,18 @@ import (
 
 var ErrGatewayNotFound = errors.New("payment gateway not found")
 
+// Status là trạng thái CHUẨN HOÁ mà mọi adapter phải map provider status về.
+// Dùng cho reconciliation (đối soát) — nghiệp vụ không đọc status thô của provider.
+type Status string
+
+const (
+	StatusPending   Status = "PENDING"
+	StatusPaid      Status = "PAID"
+	StatusFailed    Status = "FAILED"
+	StatusCancelled Status = "CANCELLED"
+	StatusUnknown   Status = "UNKNOWN"
+)
+
 // ---- Contracts (gateway-agnostic; no PayOS/Stripe types leak into business logic) ----
 
 type Item struct {
@@ -33,9 +45,10 @@ type CreatePaymentResponse struct {
 }
 
 type PaymentResponse struct {
-	TxnID  string
-	Status string // provider status, normalized by the caller
-	Amount int64
+	TxnID    string
+	Status   Status // trạng thái CHUẨN HOÁ (adapter tự map từ provider)
+	Amount   int64
+	Currency string
 }
 
 type WebhookRequest struct {

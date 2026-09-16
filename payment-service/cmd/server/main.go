@@ -109,6 +109,24 @@ func main() {
 		}
 	}()
 
+	// Reconciliation scheduler: đối soát PENDING bị kẹt với gateway (webhook lỡ).
+	go func() {
+		t := time.NewTicker(5 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-appCtx.Done():
+				return
+			case <-t.C:
+				if n, err := svc.Reconcile(appCtx); err != nil {
+					log.Warn("reconcile job failed", "err", err)
+				} else if n > 0 {
+					log.Info("reconciled payments", "count", n)
+				}
+			}
+		}
+	}()
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           r,

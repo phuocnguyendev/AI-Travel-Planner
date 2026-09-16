@@ -215,6 +215,69 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 	return len(due), nil
 }
 
+// reconcileAge: chỉ đối soát payment PENDING đủ "già" (webhook lẽ ra đã tới).
+const reconcileAge = 2 * time.Minute
+
+// Reconcile hỏi thẳng gateway trạng thái các payment PENDING bị kẹt (webhook
+// lỡ/mất) và cập nhật lại. Idempotent nhờ transition forward-only + lock.
+// Trả về số payment đã được cập nhật.
+func (s *Service) Reconcile(ctx context.Context) (int, error) {
+	cutoff := time.Now().UTC().Add(-reconcileAge)
+	list, err := s.repo.ListReconcilable(ctx, cutoff, 100)
+	if err != nil {
+		return 0, err
+	}
+	updated := 0
+	for _, p := range list {
+		gw, err := s.factory.Get(p.Gateway)
+		if err != nil {
+			continue
+		}
+		res, err := gw.GetPayment(ctx, p.GatewayTxnID)
+		if err != nil {
+			s.log.Warn("reconcile query failed", "paymentId", p.ID, "err", err)
+			continue
+		}
+		// UNKNOWN/PENDING → chưa kết luận, để lần sau.
+		if res.Status != gateway.StatusPaid && res.Status != gateway.StatusFailed && res.Status != gateway.StatusCancelled {
+			continue
+		}
+
+		lockKey := "pay:" + p.ID
+		if ok, _ := s.idem.Lock(ctx, lockKey, 10*time.Second); !ok {
+			continue // đang được webhook xử lý
+		}
+		if err := s.applyReconciled(ctx, p, res); err != nil {
+			s.log.Warn("reconcile apply failed", "paymentId", p.ID, "err", err)
+		} else {
+			updated++
+		}
+		s.idem.Unlock(ctx, lockKey)
+	}
+	return updated, nil
+}
+
+func (s *Service) applyReconciled(ctx context.Context, p *domain.Payment, res *gateway.PaymentResponse) error {
+	from := p.Status
+	routing := event.RoutingFailed
+	if res.Status == gateway.StatusPaid {
+		if err := p.MarkPaid(p.Amount, p.Currency, time.Now().UTC()); err != nil {
+			return err
+		}
+		routing = event.RoutingPaid
+	} else {
+		if err := p.MarkFailed(); err != nil {
+			return err
+		}
+	}
+	if err := s.repo.Update(ctx, p); err != nil {
+		return err
+	}
+	_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "RECONCILE", FromStatus: string(from), ToStatus: string(p.Status), Actor: "reconciler"})
+	s.publish(ctx, routing, p)
+	return nil
+}
+
 func (s *Service) publish(ctx context.Context, routingKey string, p *domain.Payment) {
 	err := s.events.Publish(ctx, routingKey, event.PaymentEvent{
 		Version: event.EventVersion,

@@ -42,6 +42,9 @@ type Repository interface {
 	SaveWebhookEvent(ctx context.Context, gateway, externalID string, payload []byte) (bool, error)
 	AddAudit(ctx context.Context, e AuditEntry) error
 	ExpirePending(ctx context.Context, now time.Time) ([]*domain.Payment, error)
+	// ListReconcilable trả các payment còn PENDING, đã có gateway_txn_id và tạo
+	// trước mốc `olderThan` — ứng viên để đối soát trực tiếp với gateway.
+	ListReconcilable(ctx context.Context, olderThan time.Time, limit int) ([]*domain.Payment, error)
 }
 
 type PostgresRepository struct {
@@ -157,22 +160,9 @@ func (r *PostgresRepository) List(ctx context.Context, f ListFilter) ([]*domain.
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 20
 	}
-	rows, err := r.pool.Query(ctx, `SELECT `+selectCols+` FROM payments
+	return r.queryList(ctx, `SELECT `+selectCols+` FROM payments
 		WHERE ($1='' OR user_id=$1) AND ($2='' OR status=$2)
 		ORDER BY created_at DESC LIMIT $3 OFFSET $4`, f.UserID, f.Status, f.Limit, f.Offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*domain.Payment
-	for rows.Next() {
-		p, err := scanPayment(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
 }
 
 func (r *PostgresRepository) SaveWebhookEvent(ctx context.Context, gateway, externalID string, payload []byte) (bool, error) {
@@ -195,8 +185,22 @@ func (r *PostgresRepository) AddAudit(ctx context.Context, e AuditEntry) error {
 }
 
 func (r *PostgresRepository) ExpirePending(ctx context.Context, now time.Time) ([]*domain.Payment, error) {
-	rows, err := r.pool.Query(ctx, `SELECT `+selectCols+` FROM payments
+	return r.queryList(ctx, `SELECT `+selectCols+` FROM payments
 		WHERE status='PENDING' AND expires_at IS NOT NULL AND expires_at < $1 LIMIT 100`, now)
+}
+
+func (r *PostgresRepository) ListReconcilable(ctx context.Context, olderThan time.Time, limit int) ([]*domain.Payment, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	return r.queryList(ctx, `SELECT `+selectCols+` FROM payments
+		WHERE status='PENDING' AND gateway_txn_id IS NOT NULL AND created_at < $1
+		ORDER BY created_at ASC LIMIT $2`, olderThan, limit)
+}
+
+// queryList chạy 1 câu SELECT trả nhiều payment (dùng chung selectCols/scanPayment).
+func (r *PostgresRepository) queryList(ctx context.Context, sql string, args ...any) ([]*domain.Payment, error) {
+	rows, err := r.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}

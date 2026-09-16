@@ -135,19 +135,19 @@ payment-service/
 ```
 
 ## 13. Implementation roadmap (build order)
-1. **Skeleton**: go.mod, config, logger, response, chi server, `/healthz`, `/metrics`, Dockerfile.
-2. **Domain**: Payment/Item/Status + state machine + unit tests.
-3. **DB**: migrations + pgx repository (payment, items, webhook_event, audit_log).
-4. **Gateway**: interface + factory + **mock** adapter (+ payos/stripe stubs).
-5. **Create + Get + Order + History** endpoints (service + handler + idempotency).
-6. **Webhook** (payos mock signature) + event publish.
-7. **Refund** (partial/full).
-8. **Idempotency (Redis) + distributed lock**; **events + DLQ**.
-9. **Reconciliation + expiry cron**; metrics/traces.
-10. **Real payos + stripe** adapters (gated on keys); OpenAPI; compose wiring.
+1. ✅ **Skeleton**: go.mod, config, logger, response, chi server, `/healthz`, `/metrics`, Dockerfile.
+2. ✅ **Domain**: Payment/Item/Status + state machine + unit tests.
+3. ✅ **DB**: migrations + pgx repository (payment, items, webhook_event, audit_log).
+4. ✅ **Gateway**: interface + factory + **mock** adapter (+ payos/stripe stubs).
+5. ✅ **Create + Get + Order + History** endpoints (service + handler + idempotency) + **DTO layer** (`internal/payment/dto`).
+6. ✅ **Webhook** (signature verify) + event publish (versioned).
+7. ✅ **Refund** (partial/full).
+8. ✅ **Idempotency (Redis) + distributed lock**; **events + DLQ**.
+9. ✅ **Reconciliation + expiry cron** (đối soát: hỏi gateway đồng bộ PENDING kẹt) + service unit tests.
+10. ⏳ **Real payos + stripe** verify/GetPayment (gated on keys); circuit breaker; OpenAPI; metrics/traces.
 
 Each step: build + unit test where deterministic. Gateways needing real credentials can't be runtime-verified here — code follows each provider's documented contract.
 
 ## 14. Integration with the existing app (additive, no breaking change)
 - New service, own DB — the NestJS app is untouched.
-- NestJS later: a thin `PaymentClient` (REST) to create/check payments, and a RabbitMQ consumer binding `payment.#` on `payment.events` to react to `payment.paid` (unlock plan, notify). Added when wiring, behind config.
+- ✅ NestJS: `PaymentClient` (REST) tạo/tra cứu/hoàn tiền + `PaymentEventConsumer` bind `payment.#` trên `payment.events`, đẩy realtime `payment:update` cho user. Chi tiết: [INTEGRATION.md](INTEGRATION.md).

@@ -65,7 +65,8 @@ func (g *Gateway) CreatePayment(ctx context.Context, req gateway.CreatePaymentRe
 }
 
 func (g *Gateway) GetPayment(_ context.Context, txnID string) (*gateway.PaymentResponse, error) {
-	return &gateway.PaymentResponse{TxnID: txnID}, nil
+	// TODO: gọi GET /v1/checkout/sessions/{id} và map payment_status thật.
+	return &gateway.PaymentResponse{TxnID: txnID, Status: gateway.StatusUnknown}, nil
 }
 func (g *Gateway) CancelPayment(_ context.Context, _ string) error          { return nil }
 func (g *Gateway) RefundPayment(_ context.Context, _ string, _ int64) error { return nil }

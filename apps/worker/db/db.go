@@ -135,6 +135,12 @@ func (d *DB) GetDestinationCoords(ctx context.Context) ([]DestinationCoord, erro
 	return coords, nil
 }
 
+func (d *DB) GetDestinationName(ctx context.Context, id string) (string, error) {
+	var name string
+	err := d.Pool.QueryRow(ctx, `SELECT name FROM "Destination" WHERE id = $1`, id).Scan(&name)
+	return name, err
+}
+
 func (d *DB) UpsertPlace(ctx context.Context, p Place) error {
 	_, err := d.Pool.Exec(ctx, `
 		INSERT INTO "Place" (id, name, description, type, address, lat, lng, rating, "destinationId", "createdAt", "updatedAt")

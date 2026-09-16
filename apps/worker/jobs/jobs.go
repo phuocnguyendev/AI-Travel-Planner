@@ -28,7 +28,7 @@ type Runner struct {
 func New(database *db.DB, pub *queue.Publisher, apiKey string) *Runner {
 	return &Runner{
 		db:        database,
-		crawler:   crawler.New(database),
+		crawler:   crawler.New(database, apiKey),
 		embedder:  embeddings.New(apiKey, database),
 		weather:   weather.New(),
 		publisher: pub,

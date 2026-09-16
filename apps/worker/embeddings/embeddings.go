@@ -31,9 +31,9 @@ func New(apiKey string, database *db.DB) *Service {
 
 func (s *Service) GenerateEmbedding(ctx context.Context, text string) ([]float32, error) {
 	if s.apiKey == "" {
-		log.Println("[embeddings] No API key — using mock embedding")
-		metrics.EmbeddingsGenerated.WithLabelValues("mock").Inc()
-		return mockEmbedding(text), nil
+		// No key → skip (never write a fake vector). The row stays NULL and is
+		// retried when a key is configured. Semantic search uses real vectors only.
+		return nil, fmt.Errorf("no embedding API key configured — skipping (real vectors only)")
 	}
 
 	// Google text-embedding-004 via REST API. Send the key as a header, not a
@@ -163,15 +163,4 @@ func float32SliceToString(v []float32) string {
 		parts[i] = fmt.Sprintf("%f", f)
 	}
 	return "[" + strings.Join(parts, ",") + "]"
-}
-
-func mockEmbedding(text string) []float32 {
-	vec := make([]float32, 768)
-	if len(text) == 0 {
-		return vec
-	}
-	for i := range vec {
-		vec[i] = float32(int(text[i%len(text)])) / 255.0
-	}
-	return vec
 }

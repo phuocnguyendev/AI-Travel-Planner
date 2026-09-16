@@ -31,26 +31,6 @@ export class DestinationsController {
     return this.getDestinationsUseCase.execute(query);
   }
 
-  @ApiOperation({ summary: 'Seed Vietnam destinations' })
-  @Get('seed')
-  async seed() {
-    const result = await this.destRepo.seedVietnamDestinations();
-    const destinations = await this.destRepo.findAllForIndex();
-    // Keep the search index in sync with the seeded rows.
-    await this.es.bulkIndexDestinations(destinations);
-    // Enqueue a crawl job per destination for the Go worker (via RabbitMQ).
-    for (const d of destinations) await this.mq.publishCrawl(d.slug, d.id);
-    return result;
-  }
-
-  @ApiOperation({ summary: 'Seed destination places' })
-  @Get('places/seed')
-  async seedPlaces() {
-    const result = await this.destRepo.seedPlaces();
-    await this.es.bulkIndexPlaces(await this.destRepo.findAllPlacesForIndex());
-    return result;
-  }
-
   @ApiOperation({ summary: 'Get destination by slug' })
   @Get(':slug')
   findOne(@Param('slug') slug: string) {

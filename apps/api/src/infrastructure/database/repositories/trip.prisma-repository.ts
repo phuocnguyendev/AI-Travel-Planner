@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma.service';
-import { ITripRepository, ICreateTripData, IUpdateTripData } from '../../../domain/repositories/trip.repository.interface';
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma.service";
+import {
+  ITripRepository,
+  ICreateTripData,
+  IUpdateTripData,
+} from "../../../domain/repositories/trip.repository.interface";
 
 @Injectable()
 export class TripPrismaRepository implements ITripRepository {
@@ -16,8 +20,8 @@ export class TripPrismaRepository implements ITripRepository {
   async findAllByUser(userId: string) {
     return this.prisma.trip.findMany({
       where: { userId },
-      include: { itineraries: { orderBy: { day: 'asc' } } },
-      orderBy: { createdAt: 'desc' },
+      include: { itineraries: { orderBy: { day: "asc" } } },
+      orderBy: { createdAt: "desc" },
     }) as any;
   }
 
@@ -25,8 +29,8 @@ export class TripPrismaRepository implements ITripRepository {
     return this.prisma.trip.findUnique({
       where: { id },
       include: {
-        itineraries: { orderBy: { day: 'asc' } },
-        cities: { orderBy: { order: 'asc' } },
+        itineraries: { orderBy: { day: "asc" } },
+        cities: { orderBy: { order: "asc" } },
         user: { select: { id: true, name: true, email: true } },
       },
     }) as any;
@@ -45,8 +49,6 @@ export class TripPrismaRepository implements ITripRepository {
   }
 
   async saveItineraries(tripId: string, itineraries: any[]) {
-    // AI-generated days may not carry a concrete date — derive it from the
-    // trip's start date + (day - 1) so persistence never gets an Invalid Date.
     const trip = await this.prisma.trip.findUnique({ where: { id: tripId } });
     const start = trip ? new Date(trip.startDate) : new Date();
     const resolveDate = (it: any) => {
@@ -71,7 +73,7 @@ export class TripPrismaRepository implements ITripRepository {
     });
     return this.prisma.trip.findUnique({
       where: { id: tripId },
-      include: { itineraries: { orderBy: { day: 'asc' } } },
+      include: { itineraries: { orderBy: { day: "asc" } } },
     }) as any;
   }
 
@@ -80,7 +82,7 @@ export class TripPrismaRepository implements ITripRepository {
   async createVersion(tripId: string, data: any[], label?: string) {
     const last = await this.prisma.itineraryVersion.findFirst({
       where: { tripId },
-      orderBy: { version: 'desc' },
+      orderBy: { version: "desc" },
       select: { version: true },
     });
     const version = (last?.version ?? 0) + 1;
@@ -92,19 +94,24 @@ export class TripPrismaRepository implements ITripRepository {
   async getVersions(tripId: string) {
     return this.prisma.itineraryVersion.findMany({
       where: { tripId },
-      orderBy: { version: 'desc' },
+      orderBy: { version: "desc" },
       select: { id: true, version: true, label: true, createdAt: true },
     }) as any;
   }
 
   async getVersion(tripId: string, versionId: string) {
-    return this.prisma.itineraryVersion.findFirst({ where: { id: versionId, tripId } }) as any;
+    return this.prisma.itineraryVersion.findFirst({
+      where: { id: versionId, tripId },
+    }) as any;
   }
 
   // ---- Sharing -------------------------------------------------------------
 
   async setShareId(tripId: string, shareId: string) {
-    return this.prisma.trip.update({ where: { id: tripId }, data: { shareId } }) as any;
+    return this.prisma.trip.update({
+      where: { id: tripId },
+      data: { shareId },
+    }) as any;
   }
 
   async setCities(tripId: string, cities: any[]) {
@@ -124,15 +131,21 @@ export class TripPrismaRepository implements ITripRepository {
         })),
       });
     }
-    return this.prisma.tripCity.findMany({ where: { tripId }, orderBy: { order: 'asc' } }) as any;
+    return this.prisma.tripCity.findMany({
+      where: { tripId },
+      orderBy: { order: "asc" },
+    }) as any;
   }
 
-  async createProposal(tripId: string, data: { reason?: string; createdBy?: string; diff: any; impact?: any }) {
+  async createProposal(
+    tripId: string,
+    data: { reason?: string; createdBy?: string; diff: any; impact?: any },
+  ) {
     return this.prisma.itineraryProposal.create({
       data: {
         tripId,
         reason: data.reason ?? null,
-        createdBy: data.createdBy ?? 'assistant',
+        createdBy: data.createdBy ?? "assistant",
         diff: data.diff,
         impact: data.impact ?? null,
       },
@@ -142,12 +155,14 @@ export class TripPrismaRepository implements ITripRepository {
   async getProposals(tripId: string, status?: string) {
     return this.prisma.itineraryProposal.findMany({
       where: { tripId, ...(status ? { status } : {}) },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     }) as any;
   }
 
   async getProposal(tripId: string, id: string) {
-    return this.prisma.itineraryProposal.findFirst({ where: { id, tripId } }) as any;
+    return this.prisma.itineraryProposal.findFirst({
+      where: { id, tripId },
+    }) as any;
   }
 
   async decideProposal(id: string, status: string) {
@@ -161,7 +176,7 @@ export class TripPrismaRepository implements ITripRepository {
     return this.prisma.trip.findUnique({
       where: { shareId },
       include: {
-        itineraries: { orderBy: { day: 'asc' } },
+        itineraries: { orderBy: { day: "asc" } },
         user: { select: { name: true } },
       },
     }) as any;

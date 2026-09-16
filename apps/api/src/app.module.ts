@@ -21,6 +21,9 @@ import { LocalUploadService } from './infrastructure/external/upload/local-uploa
 import { ElasticsearchService } from './infrastructure/external/search/elasticsearch.service';
 import { RabbitMQService } from './infrastructure/external/messaging/rabbitmq.service';
 import { NotificationConsumer } from './infrastructure/external/messaging/notification.consumer';
+import { PaymentClient } from './infrastructure/external/payment/payment.client';
+import { PaymentEventConsumer } from './infrastructure/external/payment/payment-event.consumer';
+import { PaymentsController } from './presentation/controllers/payments.controller';
 import { RealtimeGateway } from './infrastructure/realtime/realtime.gateway';
 import { MetricsService } from './infrastructure/observability/metrics.service';
 import { MetricsInterceptor } from './presentation/interceptors/metrics.interceptor';
@@ -176,6 +179,7 @@ import { SharedController } from './presentation/controllers/shared.controller';
     SharedController,
     PreferencesController,
     TransportController,
+    PaymentsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -211,6 +215,10 @@ import { SharedController } from './presentation/controllers/shared.controller';
     ElasticsearchService,
     RabbitMQService,
     NotificationConsumer,
+
+    // Payment Service (Go) integration
+    PaymentClient,
+    PaymentEventConsumer,
 
     // Real-time (WebSocket)
     RealtimeGateway,

@@ -217,7 +217,8 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 
 func (s *Service) publish(ctx context.Context, routingKey string, p *domain.Payment) {
 	err := s.events.Publish(ctx, routingKey, event.PaymentEvent{
-		Event: routingKey, PaymentID: p.ID, OrderID: p.OrderID, UserID: p.UserID,
+		Version: event.EventVersion,
+		Event:   routingKey, PaymentID: p.ID, OrderID: p.OrderID, UserID: p.UserID,
 		Amount: p.Amount, Currency: p.Currency, Gateway: p.Gateway, At: time.Now().UTC().Format(time.RFC3339),
 	})
 	if err != nil {

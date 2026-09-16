@@ -81,7 +81,7 @@ type PaymentResponse struct {
 	Amount         int64                 `json:"amount"`
 	Currency       string                `json:"currency"`
 	Status         string                `json:"status"`
-	Description     string                `json:"description,omitempty"`
+	Description    string                `json:"description,omitempty"`
 	RefundedAmount int64                 `json:"refundedAmount"`
 	CheckoutURL    string                `json:"checkoutUrl,omitempty"`
 	QRCode         string                `json:"qrCode,omitempty"`

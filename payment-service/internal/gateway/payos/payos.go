@@ -99,12 +99,59 @@ func (g *Gateway) CreatePayment(ctx context.Context, req gateway.CreatePaymentRe
 	return &gateway.CreatePaymentResponse{TxnID: out.Data.PaymentLinkID, CheckoutURL: out.Data.CheckoutURL, QRCode: out.Data.QRCode}, nil
 }
 
-func (g *Gateway) GetPayment(_ context.Context, txnID string) (*gateway.PaymentResponse, error) {
-	// TODO: gọi GET /v2/payment-requests/{id} và map status thật.
-	return &gateway.PaymentResponse{TxnID: txnID, Status: gateway.StatusUnknown}, nil
+// GetPayment gọi GET /v2/payment-requests/{id} và map status PayOS về status chuẩn.
+func (g *Gateway) GetPayment(ctx context.Context, txnID string) (*gateway.PaymentResponse, error) {
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", baseURL+"/v2/payment-requests/"+txnID, nil)
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("x-client-id", g.clientID)
+	httpReq.Header.Set("x-api-key", g.apiKey)
+
+	resp, err := g.client.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Code string `json:"code"`
+		Data struct {
+			Status     string `json:"status"`
+			Amount     int64  `json:"amount"`
+			AmountPaid int64  `json:"amountPaid"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if out.Code != "00" {
+		return nil, fmt.Errorf("payos error code %s", out.Code)
+	}
+	return &gateway.PaymentResponse{
+		TxnID:    txnID,
+		Status:   mapPayosStatus(out.Data.Status),
+		Amount:   out.Data.Amount,
+		Currency: "VND",
+	}, nil
 }
-func (g *Gateway) CancelPayment(_ context.Context, _ string) error             { return nil }
-func (g *Gateway) RefundPayment(_ context.Context, _ string, _ int64) error    { return fmt.Errorf("payos refunds are handled out-of-band") }
+
+// mapPayosStatus: PENDING/PROCESSING → PENDING, PAID → PAID, CANCELLED/EXPIRED → CANCELLED.
+func mapPayosStatus(s string) gateway.Status {
+	switch s {
+	case "PAID":
+		return gateway.StatusPaid
+	case "CANCELLED", "EXPIRED":
+		return gateway.StatusCancelled
+	case "PENDING", "PROCESSING":
+		return gateway.StatusPending
+	default:
+		return gateway.StatusUnknown
+	}
+}
+func (g *Gateway) CancelPayment(_ context.Context, _ string) error { return nil }
+func (g *Gateway) RefundPayment(_ context.Context, _ string, _ int64) error {
+	return fmt.Errorf("payos refunds are handled out-of-band")
+}
 
 func (g *Gateway) VerifyWebhook(_ context.Context, req gateway.WebhookRequest) (*gateway.WebhookResult, error) {
 	var body struct {
@@ -118,7 +165,7 @@ func (g *Gateway) VerifyWebhook(_ context.Context, req gateway.WebhookRequest) (
 	for k, v := range body.Data {
 		fields[k] = fmt.Sprintf("%v", v)
 	}
-	if hmac.Equal([]byte(g.signature(fields)), []byte(body.Signature)) == false {
+	if !hmac.Equal([]byte(g.signature(fields)), []byte(body.Signature)) {
 		return nil, fmt.Errorf("invalid payos signature")
 	}
 	orderCode, _ := strconv.ParseInt(fmt.Sprintf("%v", body.Data["orderCode"]), 10, 64)

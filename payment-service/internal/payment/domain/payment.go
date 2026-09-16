@@ -14,26 +14,26 @@ var (
 
 // Payment is the aggregate root — the source of truth for one transaction.
 type Payment struct {
-	ID             string                 `json:"id"`
-	OrderID        string                 `json:"orderId"`
-	UserID         string                 `json:"userId"`
-	Gateway        string                 `json:"gateway"`
-	GatewayTxnID   string                 `json:"gatewayTxnId,omitempty"`
-	OrderCode      int64                  `json:"orderCode"`
-	Amount         int64                  `json:"amount"`   // smallest currency unit
-	Currency       string                 `json:"currency"` // VND, USD, ...
-	Status         PaymentStatus          `json:"status"`
-	Description    string                 `json:"description,omitempty"`
-	Items          []PaymentItem          `json:"items,omitempty"`
-	Metadata       map[string]any         `json:"metadata,omitempty"`
-	IdempotencyKey string                 `json:"-"`
-	RefundedAmount int64                  `json:"refundedAmount"`
-	CheckoutURL    string                 `json:"checkoutUrl,omitempty"`
-	QRCode         string                 `json:"qrCode,omitempty"`
-	ExpiresAt      *time.Time             `json:"expiresAt,omitempty"`
-	PaidAt         *time.Time             `json:"paidAt,omitempty"`
-	CreatedAt      time.Time              `json:"createdAt"`
-	UpdatedAt      time.Time              `json:"updatedAt"`
+	ID             string         `json:"id"`
+	OrderID        string         `json:"orderId"`
+	UserID         string         `json:"userId"`
+	Gateway        string         `json:"gateway"`
+	GatewayTxnID   string         `json:"gatewayTxnId,omitempty"`
+	OrderCode      int64          `json:"orderCode"`
+	Amount         int64          `json:"amount"`   // smallest currency unit
+	Currency       string         `json:"currency"` // VND, USD, ...
+	Status         PaymentStatus  `json:"status"`
+	Description    string         `json:"description,omitempty"`
+	Items          []PaymentItem  `json:"items,omitempty"`
+	Metadata       map[string]any `json:"metadata,omitempty"`
+	IdempotencyKey string         `json:"-"`
+	RefundedAmount int64          `json:"refundedAmount"`
+	CheckoutURL    string         `json:"checkoutUrl,omitempty"`
+	QRCode         string         `json:"qrCode,omitempty"`
+	ExpiresAt      *time.Time     `json:"expiresAt,omitempty"`
+	PaidAt         *time.Time     `json:"paidAt,omitempty"`
+	CreatedAt      time.Time      `json:"createdAt"`
+	UpdatedAt      time.Time      `json:"updatedAt"`
 }
 
 func (p *Payment) transition(to PaymentStatus) error {
@@ -57,8 +57,8 @@ func (p *Payment) MarkPaid(amount int64, currency string, at time.Time) error {
 	return nil
 }
 
-func (p *Payment) MarkFailed() error   { return p.transition(PaymentFailed) }
-func (p *Payment) MarkExpired() error  { return p.transition(PaymentExpired) }
+func (p *Payment) MarkFailed() error    { return p.transition(PaymentFailed) }
+func (p *Payment) MarkExpired() error   { return p.transition(PaymentExpired) }
 func (p *Payment) MarkCancelled() error { return p.transition(PaymentCancelled) }
 
 // Refund records a (partial or full) refund. Full → REFUNDED, else PARTIALLY_REFUNDED.

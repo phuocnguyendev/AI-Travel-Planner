@@ -48,6 +48,15 @@ curl -sX POST localhost:3100/api/v1/webhooks/mock -H "X-Signature: $SIG" -d "$BO
 # → payment becomes PAID and a payment.paid event is published to RabbitMQ
 ```
 
+## Observability & resilience
+- `GET /openapi.yaml` — đặc tả OpenAPI 3 (nhúng sẵn trong binary).
+- `GET /metrics` — Prometheus: `payment_created_total`, `payment_paid_total`,
+  `payment_failed_total`, `payment_refunded_total`, `payment_expired_total`,
+  `payment_reconciled_total`, `payment_webhook_total{gateway,result}`.
+- **Circuit breaker** bọc gateway mạng (payos/stripe): 5 lỗi liên tiếp → mở mạch
+  30s (fail-fast), rồi half-open thử lại.
+- **Reconciliation cron** (5 phút) hỏi gateway để đồng bộ PENDING bị kẹt.
+
 ## Events (RabbitMQ)
 Exchange `payment.events` (topic), routing keys `payment.paid|failed|refunded|expired`,
 DLX `payment.dlx` → queue `payment.dead`. The NodeJS Travel API consumes `payment.#`

@@ -1,0 +1,201 @@
+openapi: 3.0.3
+info:
+  title: Payment Service API
+  version: "1.0.0"
+  description: >
+    Microservice thanh toán cho AI Travel Planner. Sở hữu riêng vòng đời payment
+    (tạo, state machine, gateway, webhook, hoàn tiền, lịch sử, idempotency, event).
+servers:
+  - url: http://localhost:3100
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200": { description: OK }
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      responses:
+        "200": { description: text/plain exposition }
+
+  /api/v1/payments:
+    post:
+      summary: Tạo payment
+      security: [{ InternalKey: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string }
+          description: Khoá idempotency; gửi lại cùng key trả về payment cũ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePaymentRequest" }
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "400": { description: Body/validation lỗi }
+        "401": { description: Thiếu/sai X-Internal-Key }
+        "502": { description: Gateway lỗi }
+
+  /api/v1/payments/{paymentId}:
+    get:
+      summary: Lấy payment theo id
+      security: [{ InternalKey: [] }]
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "404": { description: Không tìm thấy }
+
+  /api/v1/payments/order/{orderId}:
+    get:
+      summary: Lấy payment theo orderId
+      security: [{ InternalKey: [] }]
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "404": { description: Không tìm thấy }
+
+  /api/v1/payments/{paymentId}/refund:
+    post:
+      summary: Hoàn tiền (partial/full)
+      security: [{ InternalKey: [] }]
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: integer
+                  format: int64
+                  description: 0 hoặc bỏ trống = hoàn phần còn lại.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "400": { description: Không hoàn được (state/amount) }
+
+  /api/v1/paymentHistory:
+    get:
+      summary: Lịch sử payment của user
+      security: [{ InternalKey: [] }]
+      parameters:
+        - in: query
+          name: userId
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { $ref: "#/components/schemas/PaymentStatus" }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Payment" }
+
+  /api/v1/webhooks/{gateway}:
+    post:
+      summary: Webhook callback từ gateway (public, xác thực bằng chữ ký)
+      parameters:
+        - in: path
+          name: gateway
+          required: true
+          schema: { type: string, enum: [payos, stripe, mock] }
+        - in: header
+          name: X-Signature
+          schema: { type: string }
+          description: Chữ ký (mock/payos). Stripe dùng header Stripe-Signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Đã nhận }
+        "400": { description: Chữ ký sai / xử lý lỗi (gateway sẽ retry) }
+
+components:
+  securitySchemes:
+    InternalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
+  schemas:
+    PaymentStatus:
+      type: string
+      enum: [PENDING, PAID, FAILED, EXPIRED, CANCELLED, PARTIALLY_REFUNDED, REFUNDED]
+    ItemInput:
+      type: object
+      required: [name, quantity, unitPrice]
+      properties:
+        name: { type: string }
+        quantity: { type: integer }
+        unitPrice: { type: integer, format: int64 }
+    CreatePaymentRequest:
+      type: object
+      required: [orderId, userId, amount, currency]
+      properties:
+        orderId: { type: string }
+        userId: { type: string }
+        gateway: { type: string, enum: [MOCK, PAYOS, STRIPE] }
+        amount: { type: integer, format: int64, description: Đơn vị nhỏ nhất (VND đồng, USD cent) }
+        currency: { type: string, example: VND }
+        description: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ItemInput" }
+        metadata: { type: object, additionalProperties: true }
+    Payment:
+      type: object
+      properties:
+        id: { type: string }
+        orderId: { type: string }
+        userId: { type: string }
+        gateway: { type: string }
+        orderCode: { type: integer, format: int64 }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        status: { $ref: "#/components/schemas/PaymentStatus" }
+        refundedAmount: { type: integer, format: int64 }
+        checkoutUrl: { type: string }
+        qrCode: { type: string }
+        expiresAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PaymentEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { $ref: "#/components/schemas/Payment" }

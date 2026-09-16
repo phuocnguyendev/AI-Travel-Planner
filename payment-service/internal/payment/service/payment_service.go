@@ -13,6 +13,7 @@ import (
 	"github.com/your-org/ai-travel-planner/payment-service/internal/event"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/idempotency"
+	"github.com/your-org/ai-travel-planner/payment-service/internal/metrics"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/domain"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/repository"
 )
@@ -106,6 +107,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*domain.Payment, 
 		return nil, err
 	}
 	_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "CREATE", ToStatus: string(p.Status), Actor: "system"})
+	metrics.Created.WithLabelValues(p.Gateway).Inc()
 	return p, nil
 }
 
@@ -142,6 +144,7 @@ func (s *Service) Refund(ctx context.Context, paymentID string, amount int64) (*
 		return nil, err
 	}
 	_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "REFUND", FromStatus: string(from), ToStatus: string(p.Status), Actor: "system", Detail: fmt.Sprintf("amount=%d", amount)})
+	metrics.Refunded.WithLabelValues(p.Gateway).Inc()
 	s.publish(ctx, event.RoutingRefunded, p)
 	return p, nil
 }
@@ -154,6 +157,7 @@ func (s *Service) ProcessWebhook(ctx context.Context, gatewayName string, req ga
 	}
 	res, err := gw.VerifyWebhook(ctx, req)
 	if err != nil {
+		metrics.Webhooks.WithLabelValues(gatewayName, "error").Inc()
 		return fmt.Errorf("webhook verify failed: %w", err)
 	}
 	// Idempotency: dedupe by provider event id (durable) + Redis short-circuit.
@@ -162,6 +166,7 @@ func (s *Service) ProcessWebhook(ctx context.Context, gatewayName string, req ga
 		return err
 	}
 	if !isNew {
+		metrics.Webhooks.WithLabelValues(gatewayName, "duplicate").Inc()
 		s.log.Info("webhook duplicate ignored", "gateway", gatewayName, "externalId", res.ExternalID)
 		return nil
 	}
@@ -190,9 +195,12 @@ func (s *Service) ProcessWebhook(ctx context.Context, gatewayName string, req ga
 		return err
 	}
 	_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "WEBHOOK", FromStatus: string(from), ToStatus: string(p.Status), Actor: gatewayName})
+	metrics.Webhooks.WithLabelValues(gatewayName, "applied").Inc()
 	if res.Paid {
+		metrics.Paid.WithLabelValues(p.Gateway).Inc()
 		s.publish(ctx, event.RoutingPaid, p)
 	} else {
+		metrics.Failed.WithLabelValues(p.Gateway).Inc()
 		s.publish(ctx, event.RoutingFailed, p)
 	}
 	return nil
@@ -210,6 +218,7 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 		}
 		_ = s.repo.Update(ctx, p)
 		_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "EXPIRE", ToStatus: string(p.Status), Actor: "scheduler"})
+		metrics.Expired.Inc()
 		s.publish(ctx, event.RoutingExpired, p)
 	}
 	return len(due), nil
@@ -274,6 +283,12 @@ func (s *Service) applyReconciled(ctx context.Context, p *domain.Payment, res *g
 		return err
 	}
 	_ = s.repo.AddAudit(ctx, repository.AuditEntry{PaymentID: p.ID, Action: "RECONCILE", FromStatus: string(from), ToStatus: string(p.Status), Actor: "reconciler"})
+	metrics.Reconciled.Inc()
+	if routing == event.RoutingPaid {
+		metrics.Paid.WithLabelValues(p.Gateway).Inc()
+	} else {
+		metrics.Failed.WithLabelValues(p.Gateway).Inc()
+	}
 	s.publish(ctx, routing, p)
 	return nil
 }

@@ -12,9 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/your-org/ai-travel-planner/payment-service/api"
 	"github.com/your-org/ai-travel-planner/payment-service/configs"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/event"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway/breaker"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway/mock"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway/payos"
 	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway/stripe"
@@ -57,13 +59,14 @@ func main() {
 	}
 
 	// Gateways: mock always available (dev); real ones only when configured.
+	// Gateway mạng (payos/stripe) được bọc circuit breaker để fail-fast khi provider chết.
 	factory := gateway.NewFactory()
 	factory.Register(mock.New(cfg.MockWebhookKey))
 	if cfg.PayOSClientID != "" && cfg.PayOSAPIKey != "" && cfg.PayOSChecksumKey != "" {
-		factory.Register(payos.New(cfg.PayOSClientID, cfg.PayOSAPIKey, cfg.PayOSChecksumKey))
+		factory.Register(breaker.Wrap(payos.New(cfg.PayOSClientID, cfg.PayOSAPIKey, cfg.PayOSChecksumKey), 5, 30*time.Second))
 	}
 	if cfg.StripeSecretKey != "" {
-		factory.Register(stripe.New(cfg.StripeSecretKey, cfg.StripeWebhookKey))
+		factory.Register(breaker.Wrap(stripe.New(cfg.StripeSecretKey, cfg.StripeWebhookKey), 5, 30*time.Second))
 	}
 	log.Info("gateways registered", "gateways", factory.Available(), "default", cfg.DefaultGateway)
 
@@ -73,8 +76,14 @@ func main() {
 
 	r := chi.NewRouter()
 	r.Use(mw.RequestID)
-	r.Get("/healthz", func(w http.ResponseWriter, req *http.Request) { response.JSON(w, 200, map[string]string{"status": "ok"}) })
+	r.Get("/healthz", func(w http.ResponseWriter, req *http.Request) {
+		response.JSON(w, 200, map[string]string{"status": "ok"})
+	})
 	r.Handle("/metrics", promhttp.Handler())
+	r.Get("/openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml")
+		_, _ = w.Write(api.OpenAPISpec)
+	})
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Group(func(r chi.Router) {

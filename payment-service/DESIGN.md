@@ -144,7 +144,7 @@ payment-service/
 7. ✅ **Refund** (partial/full).
 8. ✅ **Idempotency (Redis) + distributed lock**; **events + DLQ**.
 9. ✅ **Reconciliation + expiry cron** (đối soát: hỏi gateway đồng bộ PENDING kẹt) + service unit tests.
-10. ⏳ **Real payos + stripe** verify/GetPayment (gated on keys); circuit breaker; OpenAPI; metrics/traces.
+10. ✅ **Real payos + stripe** verify/GetPayment (gated on keys); **circuit breaker** quanh gateway mạng; **OpenAPI** (`/openapi.yaml`); Prometheus metrics nghiệp vụ (`internal/metrics`). Tests: breaker + stripe signature.
 
 Each step: build + unit test where deterministic. Gateways needing real credentials can't be runtime-verified here — code follows each provider's documented contract.
 

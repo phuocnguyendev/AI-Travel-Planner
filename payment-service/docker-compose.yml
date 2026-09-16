@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  payment_postgres:
+    image: postgres:16-alpine
+    container_name: payment_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: payment_db
+    ports:
+      - '5433:5432'   # own DB, separate port from the Travel Planner DB
+    volumes:
+      - payment_pg:/var/lib/postgresql/data
+
+  # Runs golang-migrate against payment_db once on startup.
+  migrate:
+    image: migrate/migrate:v4.17.1
+    depends_on: [payment_postgres]
+    volumes:
+      - ./migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@payment_postgres:5432/payment_db?sslmode=disable", "up"]
+    restart: on-failure
+
+  payment_service:
+    build: .
+    container_name: payment_service
+    depends_on: [payment_postgres, migrate]
+    environment:
+      PORT: "3100"
+      DATABASE_URL: postgres://postgres:postgres@payment_postgres:5432/payment_db?sslmode=disable
+      # Reuse the Travel Planner stack's Redis + RabbitMQ:
+      REDIS_URL: redis://host.docker.internal:6379
+      RABBITMQ_URL: amqp://guest:guest@host.docker.internal:5672/
+      INTERNAL_API_KEY: dev-internal-key-change-me
+      DEFAULT_GATEWAY: MOCK
+    ports:
+      - '3100:3100'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+volumes:
+  payment_pg:

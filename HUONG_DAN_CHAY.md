@@ -92,6 +92,33 @@ go run .
 → Health: `http://localhost:3002/health` · Metrics: `http://localhost:3002/metrics`
 Worker sẽ crawl địa điểm, sinh embeddings và kiểm tra thời tiết theo lịch.
 
+### 5.1 — Chọn nguồn crawl địa điểm (`PLACES_PROVIDER`)
+Worker crawl **địa điểm THẬT** (không dùng data giả). Chọn nguồn trong `apps/worker/.env`:
+
+| Provider | Miễn phí | Cần thẻ | Cần key | Cấu hình |
+|----------|----------|---------|---------|----------|
+| **osm** (mặc định) | ✅ 100% | ❌ | ❌ | `PLACES_PROVIDER=osm` — chạy ngay, không cần gì thêm |
+| **geoapify** | ✅ 3.000/ngày | ❌ | ✅ (email) | `PLACES_PROVIDER=geoapify` + `GEOAPIFY_API_KEY=...` |
+| **google** | $200 credit/tháng | ✅ | ✅ | `PLACES_PROVIDER=google` + `GOOGLE_API_KEY` (bật Places API) |
+
+```bash
+# apps/worker/.env — mặc định (miễn phí, không cần key):
+PLACES_PROVIDER=osm
+
+# Hoặc Geoapify (đăng ký free tại https://myprojects.geoapify.com — chỉ email):
+# PLACES_PROVIDER=geoapify
+# GEOAPIFY_API_KEY=your-geoapify-key
+
+# Hoặc Google Places (cần bật billing + Places API):
+# PLACES_PROVIDER=google
+# GOOGLE_API_KEY=your-google-key
+```
+- **osm** dùng OpenStreetMap Overpass + Nominatim (geocode) — keyless, data thật.
+- Chọn geoapify/google mà thiếu key → worker **tự fallback về osm** (không tạo data giả).
+- DB khởi tạo rỗng: tạo điểm đến qua `POST /destinations` (xem Bước 4) → worker crawl địa điểm thật cho điểm đến đó.
+
+> Chi tiết: `docs/crawler-providers.md`.
+
 ## Bước 6 — Chạy Web (Next.js)
 ```bash
 cd apps/web

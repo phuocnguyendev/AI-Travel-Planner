@@ -18,8 +18,8 @@ export GOOGLE_API_KEY=your-key
 # infra + app images (api + web build from the repo root via yarn workspace)
 docker-compose up -d postgres redis rabbitmq elasticsearch
 docker-compose --profile apps up -d --build api web
-# seed
-curl http://localhost:3001/api/v1/destinations/seed
+# populate real data: create destinations via POST /destinations (JWT), then the
+# worker crawls real places from Google Places (needs Places API enabled).
 ```
 API is at :3001, web at :3000. `apps/api/Dockerfile` runs `prisma migrate deploy`
 on start; `apps/web` uses Next standalone output. Optional stacks:
@@ -51,10 +51,10 @@ yarn prisma migrate dev --name init
 yarn start:dev
 ```
 
-### 4. Seed Data
-```
-GET http://localhost:3001/api/v1/destinations/seed
-```
+### 4. Populate real data
+DB starts empty (no dummy seed). Create destinations via `POST /api/v1/destinations`
+(JWT); the Go worker then crawls real places from Google Places (enable Places API
+on your `GOOGLE_API_KEY`). No key → the crawler is disabled and writes nothing.
 
 ### 5. Start Web
 ```bash
@@ -89,7 +89,7 @@ go run main.go
 - `GET  /api/v1/destinations` — Danh sach (filter by region, search)
 - `GET  /api/v1/destinations/:slug` — Chi tiet
 - `POST /api/v1/destinations` — Tao moi (admin)
-- `GET  /api/v1/destinations/seed` — Seed du lieu mau
+- `POST /api/v1/destinations` — Tao diem den (real data; auto index + crawl)
 
 ## Phases
 - [x] Core: Auth · Users · Destinations · Trips · AI Planner · Map + Timeline · Go Worker

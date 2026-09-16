@@ -302,8 +302,8 @@ Ký hiệu: 🔒 = cần đăng nhập (JWT) · 🌐 = công khai.
 ## 17. Chức năng vận hành
 
 ### 17.1. Seed dữ liệu mẫu 🌐
-- **Điểm đến:** `GET /destinations/seed` (8 điểm đến VN, tự index ES + phát job crawl).
-- **Địa điểm:** `GET /destinations/places/seed` (địa điểm + vài khách sạn có toạ độ).
+- **Tạo điểm đến (data thật):** `POST /destinations` 🔒 — tự index ES + phát job crawl. (Đã **bỏ seed giả**; DB chỉ nhận data thật.)
+- **Địa điểm thật:** worker crawl Google Places cho từng điểm đến (cần bật Places API trên `GOOGLE_API_KEY`; không có key → crawler tắt).
 
 ### 17.2. Metrics & Observability
 - **Prometheus metrics:** `GET /api/v1/metrics` (API) · `:3002/metrics` (worker).

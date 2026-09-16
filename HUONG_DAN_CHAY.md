@@ -68,13 +68,19 @@ yarn start:dev
 ```
 → API: `http://localhost:3001/api/v1` · Swagger: `http://localhost:3001/api/docs`
 
-## Bước 4 — Seed dữ liệu mẫu
-Mở terminal khác:
+## Bước 4 — Nạp dữ liệu THẬT (không còn seed giả)
+DB khởi tạo **rỗng** — chỉ nhận dữ liệu thật. Tạo điểm đến rồi để worker crawl địa điểm thật từ Google Places.
 ```bash
-curl http://localhost:3001/api/v1/destinations/seed
-curl http://localhost:3001/api/v1/destinations/places/seed
+# 1) Tạo điểm đến (cần JWT — đăng nhập trước để lấy token)
+curl -X POST http://localhost:3001/api/v1/destinations \
+  -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
+  -d '{"name":"Đà Nẵng","slug":"da-nang","description":"Thành phố biển miền Trung","province":"Đà Nẵng","region":"central","tags":["beach","city"]}'
+# → tự index vào Elasticsearch + phát job crawl qua RabbitMQ
+
+# 2) Worker (có GOOGLE_API_KEY + đã bật Places API) sẽ crawl địa điểm thật.
+#    Không có key → crawler tắt, không tạo data giả.
 ```
-(Seed sẽ tự index vào Elasticsearch nếu ES đang chạy.)
+> Muốn worker crawl được: bật **Places API** trên Google Cloud cho `GOOGLE_API_KEY`.
 
 ## Bước 5 — Chạy Worker (Go)
 ```bash
@@ -121,9 +127,7 @@ docker-compose up -d postgres redis rabbitmq elasticsearch
 # 3) build & chạy API + Web (profile "apps")
 docker-compose --profile apps up -d --build api web
 
-# 4) seed
-curl http://localhost:3001/api/v1/destinations/seed
-curl http://localhost:3001/api/v1/destinations/places/seed
+# 4) nạp dữ liệu thật: POST /destinations (xem Bước 4 ở Cách A), worker crawl địa điểm thật
 
 # 5) (tuỳ chọn) worker
 docker-compose --profile worker up -d --build worker
@@ -193,7 +197,7 @@ PRISMA_ENGINES_MIRROR=https://binaries.prisma.sh yarn prisma generate
 ## Thứ tự khởi động tối thiểu để dùng đủ tính năng
 1. `docker-compose up -d postgres redis rabbitmq elasticsearch`
 2. API (`yarn prisma migrate dev` + `yarn start:dev`)
-3. Seed 2 lệnh curl
+3. Tạo điểm đến thật qua `POST /destinations` (worker crawl địa điểm)
 4. Worker (`go run .`)
 5. Web (`yarn dev`) → đăng ký tài khoản và bắt đầu dùng.
 

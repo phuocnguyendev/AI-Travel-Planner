@@ -1,8 +1,12 @@
 # Payment Service (Go)
 
 Payment microservice for AI Travel Planner. Owns payments only (create, state,
-gateway integration, webhook, refund, history, idempotency, events). See
-[DESIGN.md](DESIGN.md) for the full design.
+gateway integration, webhook, refund, history, idempotency, events).
+
+**Docs:** [DESIGN.md](DESIGN.md) (thiết kế + roadmap) ·
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (kiến trúc mã, luồng, data model) ·
+[INTEGRATION.md](INTEGRATION.md) (nối với Travel API) ·
+[api/openapi.yaml](api/openapi.yaml) (REST spec).
 
 ## Run
 ```bash

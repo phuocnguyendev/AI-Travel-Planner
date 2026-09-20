@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/robfig/cron/v3"
-	"github.com/your-org/ai-travel-planner/worker/api"
-	"github.com/your-org/ai-travel-planner/worker/config"
-	"github.com/your-org/ai-travel-planner/worker/db"
-	"github.com/your-org/ai-travel-planner/worker/jobs"
-	"github.com/your-org/ai-travel-planner/worker/queue"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/api"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/config"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/db"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/jobs"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/queue"
 )
 
 func main() {

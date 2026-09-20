@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
 )
 
 func sign(secret, ts, body string) string {

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
 )
 
 // webhookTolerance: chống replay — bỏ event có timestamp lệch quá xa.

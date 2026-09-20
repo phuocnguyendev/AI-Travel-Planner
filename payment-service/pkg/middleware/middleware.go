@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/your-org/ai-travel-planner/payment-service/pkg/response"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/pkg/response"
 )
 
 // InternalKey guards internal (NodeJS → Payment) endpoints with a shared secret.

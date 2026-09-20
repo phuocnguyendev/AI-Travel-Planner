@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
 )
 
 type Gateway struct {

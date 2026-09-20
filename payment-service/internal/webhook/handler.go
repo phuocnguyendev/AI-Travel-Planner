@@ -6,9 +6,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/service"
-	"github.com/your-org/ai-travel-planner/payment-service/pkg/response"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/service"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/pkg/response"
 )
 
 // Handler receives gateway webhooks. Signature verification + idempotency happen

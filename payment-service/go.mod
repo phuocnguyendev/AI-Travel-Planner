@@ -1,4 +1,4 @@
-module github.com/your-org/ai-travel-planner/payment-service
+module github.com/phuocnguyendev/AI-Travel-Planner/payment-service
 
 go 1.25.0
 

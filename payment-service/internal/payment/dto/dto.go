@@ -7,8 +7,8 @@ package dto
 import (
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/domain"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/service"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/domain"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/service"
 )
 
 // ---- Request DTOs (client → API) ----

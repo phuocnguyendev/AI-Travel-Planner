@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/worker/metrics"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/metrics"
 )
 
 type HealthResponse struct {

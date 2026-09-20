@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/domain"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/domain"
 )
 
 var ErrNotFound = errors.New("payment not found")

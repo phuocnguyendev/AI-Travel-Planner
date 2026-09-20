@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
 )
 
 // stubGateway: GetPayment trả lỗi/thành công theo cờ; đếm số lần thực gọi inner.

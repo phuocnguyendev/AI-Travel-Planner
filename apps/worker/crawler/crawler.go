@@ -7,8 +7,8 @@ import (
 	"log"
 	"strings"
 
-	"github.com/your-org/ai-travel-planner/worker/db"
-	"github.com/your-org/ai-travel-planner/worker/metrics"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/db"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/metrics"
 )
 
 // Crawler fetches REAL place data via a pluggable PlacesProvider

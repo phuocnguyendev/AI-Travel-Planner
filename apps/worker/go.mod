@@ -1,4 +1,4 @@
-module github.com/your-org/ai-travel-planner/worker
+module github.com/phuocnguyendev/AI-Travel-Planner/worker
 
 go 1.21
 

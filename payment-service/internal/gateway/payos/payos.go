@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
 )
 
 const baseURL = "https://api-merchant.payos.vn"

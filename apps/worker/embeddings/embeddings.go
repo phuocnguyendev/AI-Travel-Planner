@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/worker/db"
-	"github.com/your-org/ai-travel-planner/worker/metrics"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/db"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/metrics"
 )
 
 type Service struct {

@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/event"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/idempotency"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/metrics"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/domain"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/repository"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/event"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/idempotency"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/metrics"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/domain"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/repository"
 )
 
 const paymentTTL = 15 * time.Minute

@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/worker/crawler"
-	"github.com/your-org/ai-travel-planner/worker/db"
-	"github.com/your-org/ai-travel-planner/worker/embeddings"
-	"github.com/your-org/ai-travel-planner/worker/queue"
-	"github.com/your-org/ai-travel-planner/worker/weather"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/crawler"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/db"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/embeddings"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/queue"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/weather"
 )
 
 type Runner struct {

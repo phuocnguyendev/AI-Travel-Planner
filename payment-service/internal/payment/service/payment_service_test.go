@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/your-org/ai-travel-planner/payment-service/internal/event"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/gateway"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/idempotency"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/domain"
-	"github.com/your-org/ai-travel-planner/payment-service/internal/payment/repository"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/event"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/gateway"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/idempotency"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/domain"
+	"github.com/phuocnguyendev/AI-Travel-Planner/payment-service/internal/payment/repository"
 )
 
 // ---- fakes ----

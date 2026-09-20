@@ -9,7 +9,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"github.com/your-org/ai-travel-planner/worker/metrics"
+	"github.com/phuocnguyendev/AI-Travel-Planner/worker/metrics"
 )
 
 type Handler func(ctx context.Context, msg Message) error

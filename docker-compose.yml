@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: travel_planner
     ports:
-      - '5432:5432'
+      - '5544:5432'   # host 5544 (5432 đã bị Postgres local chiếm); nội bộ vẫn postgres:5432
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -17,7 +17,7 @@ services:
     image: redis:7-alpine
     container_name: travel_redis
     ports:
-      - '6379:6379'
+      - '6380:6379'   # host 6380 (6379 đã bị Redis local chiếm); nội bộ vẫn redis:6379
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine

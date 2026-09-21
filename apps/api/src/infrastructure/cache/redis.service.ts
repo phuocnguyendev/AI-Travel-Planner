@@ -56,6 +56,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     try { await this.client.del(key); } catch { /* ignore */ }
   }
 
+  /**
+   * Remaining TTL for a key, in seconds. Mirrors Redis semantics:
+   *  >= 0  seconds left,
+   *  -1    key exists but has no expiry,
+   *  -2    key does not exist (or cache is unavailable).
+   */
+  async ttl(key: string): Promise<number> {
+    if (!this.enabled || !this.client) return -2;
+    try { return await this.client.ttl(key); } catch { return -2; }
+  }
+
   /** Cache-aside: return cached value or compute, store and return it. */
   async getOrSet<T>(key: string, ttlSec: number, fn: () => Promise<T>): Promise<T> {
     const cached = await this.get<T>(key);
@@ -63,6 +74,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const value = await fn();
     if (value !== undefined && value !== null) await this.set(key, value, ttlSec);
     return value;
+  }
+
+  /**
+   * Cache-aside variant that also reports whether the value came from cache and
+   * the TTL to associate with it. Callers can use this to expose accurate
+   * cache/live status and a correct `expiresAt` without guessing.
+   *  - On a hit: `hit` is true and `ttlSec` is the remaining Redis TTL
+   *    (falls back to the requested TTL if the key has no expiry / is unknown).
+   *  - On a miss: `hit` is false and `ttlSec` is the TTL the value was stored with.
+   */
+  async getOrSetWithMeta<T>(
+    key: string,
+    ttlSec: number,
+    fn: () => Promise<T>,
+  ): Promise<{ value: T; hit: boolean; ttlSec: number }> {
+    const cached = await this.get<T>(key);
+    if (cached !== null) {
+      const remaining = await this.ttl(key);
+      return { value: cached, hit: true, ttlSec: remaining >= 0 ? remaining : ttlSec };
+    }
+    const value = await fn();
+    if (value !== undefined && value !== null) await this.set(key, value, ttlSec);
+    return { value, hit: false, ttlSec };
   }
 
   /** Increment a fixed-window counter; returns the current count (0 when Redis is off = no limiting). */
